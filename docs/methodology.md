@@ -212,7 +212,9 @@ The workbook is built from the same model as the screen, with every calculation 
 
 **Sensitivity grids.** Each grid cell is a closed-form enterprise value: the present value of the counted cash flows at that discount rate (a `SUMPRODUCT` over the DCF sheet's cash flow and time rows) plus the discounted terminal value. Per-share cells apply the formula above to that cell's equity value.
 
-**Verification.** `packages/excel/tests/excel.test.ts` writes each test workbook twice, once with the engine's numbers stored beside the formulas and once with formulas only. LibreOffice opens the second file, recalculates every formula and saves it, and the test compares each recalculated cell with the engine's number to within 1e-9 relative. Nine scenarios run: both terminal methods, mid-year discounting, a rate override, an unlevered beta with a size premium, no options, a March year end with a mid-year valuation date, three option tranches with a tied strike, and excluded peers. Deliberately breaking a formula (a tax rate, the option candidates, the mid-year uplift in the grids) makes the test fail. The LibreOffice tests are skipped when `soffice` is not installed; CI installs it.
+**Scenarios.** When the model has scenarios, a Scenarios sheet lists their changes beside a zero-change Base column, and a drop-down picks one. The growth, margin, discount rate and terminal formulas each add the chosen change, so the whole workbook moves while the Inputs sheet keeps the base model. The Football sheet has no scenarios row, because the workbook calculates one scenario at a time.
+
+**Verification.** `packages/excel/tests/excel.test.ts` writes each test workbook twice, once with the engine's numbers stored beside the formulas and once with formulas only. LibreOffice opens the second file, recalculates every formula and saves it, and the test compares each recalculated cell with the engine's number to within 1e-9 relative. Thirteen cases run: both terminal methods, mid-year discounting, a rate override, an unlevered beta with a size premium, no options, a March year end with a mid-year valuation date, three option tranches with a tied strike, excluded peers, a scenario under each terminal method, a scenario on top of a rate override, and a model without scenarios. Deliberately breaking a formula (a tax rate, the option candidates, the mid-year uplift in the grids) makes the test fail. The LibreOffice tests are skipped when `soffice` is not installed; CI installs it.
 
 **Limits.** The number of option tranches is fixed at export. Numbers are checked against LibreOffice, not against Microsoft Excel itself; the functions used (`SUMIFS`, `SUMPRODUCT`, `EOMONTH`, `PERCENTILE`, `IFERROR`) behave the same in both, but Excel has not been run here.
 
@@ -233,3 +235,25 @@ Growth and margin are reported as averages over the forecast years. The perpetua
 **No answer.** `NO_IMPLIED_VALUE` means nothing in the range gives the price. `AMBIGUOUS_IMPLIED_VALUE` means more than one value does. Two crossings inside a single step would be missed.
 
 **Reading it.** Each line changes one input alone, so the three are alternatives and do not add up. An implied value far from the model's says that the market expects something else or that another input is wrong. It does not say which.
+
+## 13. Scenarios
+
+A scenario is a set of amounts added to the base model:
+
+| Change | Added to |
+|---|---|
+| Revenue growth, EBIT margin | Every forecast year |
+| Discount rate | The rate in use, whether WACC or an override |
+| Perpetual growth, exit multiple | The terminal assumption |
+
+The changed model then goes through sections 1 to 6 like any other, using the terminal value method selected for the base case. A change to the exit multiple therefore has no effect under perpetual growth, and the reverse.
+
+**Base case.** It is the model itself, never a stored copy, so the two cannot drift apart. A change of zero gives the base value exactly.
+
+**When one fails.** Each scenario returns its own result. One with growth at or above its discount rate, or an exit multiple at or below zero (`INVALID_SCENARIO`), shows its error and the others are still valued.
+
+**Football field.** The scenarios row runs from the lowest to the highest value among the base and the scenarios that could be valued, with the base marked.
+
+**Reading it.** Scenarios carry no probabilities, so there is no weighted average. The range is only as wide as the cases someone chose to write down.
+
+**Check.** The Colgate-Palmolive scenarios are compared with a separate Python calculation under both terminal methods.

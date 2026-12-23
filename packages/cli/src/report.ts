@@ -53,6 +53,13 @@ export function renderReport(model: Model, ev: Evaluation, method: Method): stri
     lines.push("");
   }
 
+  if (ev.scenarios.length > 0) {
+    lines.push("Scenarios: value per share");
+    lines.push(`${"Base".padEnd(28)}${price(ev.perShare)}`);
+    for (const { scenario, result } of ev.scenarios) lines.push(`${scenario.name.padEnd(28)}${result.ok ? price(result.value.perShare) : result.error.message}`);
+    lines.push("");
+  }
+
   lines.push(`Projected cash flows (${unit})`);
   const yrs = ev.dcf.years;
   const head = ["", ...yrs.map((y) => `${y.year}E`)];
@@ -142,6 +149,13 @@ export function summary(model: Model, ev: Evaluation, method: Method) {
           }),
         )
       : null,
+    scenarios: ev.scenarios.map(({ scenario, result }) => ({
+      name: scenario.name,
+      discountRate: result.ok ? result.value.rate : null,
+      enterpriseValue: result.ok ? result.value.enterpriseValue : null,
+      valuePerShare: result.ok ? result.value.perShare : null,
+      error: result.ok ? null : result.error.code,
+    })),
     football: ev.football.map((f) => ({ id: f.id, label: f.label, low: f.low, mid: f.mid, high: f.high })),
   };
 }

@@ -453,5 +453,61 @@
     "excluded": [
       "KMB"
     ]
-  }
+  },
+  "scenarios": [
+    {
+      "name": "Bear",
+      "revenueGrowth": {
+        "value": -0.01,
+        "source": "Ballpark author assumption",
+        "asOf": "2026-12-03",
+        "note": "Private label takes share and pricing stalls."
+      },
+      "ebitMargin": {
+        "value": -0.015,
+        "source": "Ballpark author assumption",
+        "asOf": "2026-12-03",
+        "note": "Input costs are not passed on."
+      },
+      "terminalGrowth": {
+        "value": -0.005,
+        "source": "Ballpark author assumption",
+        "asOf": "2026-12-03",
+        "note": "Closer to long-run inflation."
+      },
+      "exitMultiple": {
+        "value": -2,
+        "source": "Ballpark author assumption",
+        "asOf": "2026-12-03",
+        "note": "Market pays less for slower growth."
+      }
+    },
+    {
+      "name": "Bull",
+      "revenueGrowth": {
+        "value": 0.015,
+        "source": "Ballpark author assumption",
+        "asOf": "2026-12-03",
+        "note": "Emerging markets and pet nutrition grow faster."
+      },
+      "ebitMargin": {
+        "value": 0.02,
+        "source": "Ballpark author assumption",
+        "asOf": "2026-12-03",
+        "note": "Pricing and mix hold."
+      },
+      "terminalGrowth": {
+        "value": 0.0025,
+        "source": "Ballpark author assumption",
+        "asOf": "2026-12-03",
+        "note": "Still below the risk-free rate."
+      },
+      "exitMultiple": {
+        "value": 2,
+        "source": "Ballpark author assumption",
+        "asOf": "2026-12-03",
+        "note": "Nearer the peer median."
+      }
+    }
+  ]
 }

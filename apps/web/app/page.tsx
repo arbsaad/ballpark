@@ -7,6 +7,7 @@ import { FootballField } from "../components/FootballField";
 import { KeyFigures } from "../components/KeyFigures";
 import { Masthead } from "../components/Masthead";
 import { ModelFile } from "../components/ModelFile";
+import { Scenarios } from "../components/Scenarios";
 import { Sensitivity } from "../components/Sensitivity";
 import { Trace } from "../components/Trace";
 import { Bridge, ImpliedByMarket, Projections, TerminalValue } from "../components/ValuationSections";
@@ -86,6 +87,15 @@ export default function Page() {
     }
   };
 
+  // The browser's own PDF engine, laid out by the print rules in globals.css. It keeps text
+  // selectable and needs no library. The page title is the file name the browser suggests.
+  const exportPdf = () => {
+    const title = document.title;
+    document.title = modelFileName(model).replace(/\.json$/, "");
+    window.addEventListener("afterprint", () => { document.title = title; }, { once: true });
+    window.print();
+  };
+
   const resetToDefault = () => {
     setModel(loadDefault());
     setControls({ method: "gordon", rateOverride: null });
@@ -112,7 +122,7 @@ export default function Page() {
         model={model}
         ev={result.ok ? result.value : null}
         loadedName={loadedName}
-        actions={<ModelFile isDefault={isDefault} onLoad={loadFile} onSave={saveFile} onReset={resetToDefault} onExport={() => void exportExcel()} canExport={result.ok} exporting={exporting} />}
+        actions={<ModelFile isDefault={isDefault} onLoad={loadFile} onSave={saveFile} onReset={resetToDefault} onExport={() => void exportExcel()} onPdf={exportPdf} canExport={result.ok} exporting={exporting} />}
       >
         {result.ok ? <FootballField rows={result.value.football} base={result.value.perShare} market={result.value.market?.price ?? null} /> : null}
       </Masthead>
@@ -144,6 +154,7 @@ export default function Page() {
                 <Bridge ev={result.value} model={model} />
                 <ImpliedByMarket ev={result.value} controls={controls} model={model} />
               </div>
+              <Scenarios ev={result.value} model={model} />
               <Sensitivity ev={result.value} controls={controls} />
               <Comps ev={result.value} model={model} onToggleExcluded={toggleExcluded} />
               <Trace lines={result.value.trace} />

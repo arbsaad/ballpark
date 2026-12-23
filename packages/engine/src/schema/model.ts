@@ -154,6 +154,42 @@ const comps = z
     }
   });
 
+/**
+ * A named case, stored as changes added to the base model rather than as a
+ * second copy of it, so correcting a base input corrects every scenario.
+ * Strict, because a misspelt change would otherwise be ignored silently.
+ */
+const scenario = z
+  .object({
+    /** Wildcards are refused because the Excel export looks scenarios up by name. */
+    name: z.string().trim().min(1).max(40).regex(/^[^*?~]*$/, "Must not contain *, ? or ~"),
+    /** Points added to every forecast year. */
+    revenueGrowth: rate.optional(),
+    ebitMargin: rate.optional(),
+    /** Points added to the discount rate, whether WACC or an override. */
+    discountRate: rate.optional(),
+    terminalGrowth: rate.optional(),
+    /** Turns of EBITDA added to the exit multiple. */
+    exitMultiple: sourcedNumber.optional(),
+  })
+  .strict()
+  .refine((s) => Object.keys(s).length > 1, "A scenario must change at least one input");
+
+const scenarios = z.array(scenario).max(6).superRefine((list, ctx) => {
+  const seen = new Set(["base"]);
+  list.forEach((s, i) => {
+    const key = s.name.toLowerCase();
+    if (seen.has(key)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [i, "name"],
+        message: key === "base" ? '"Base" is the model itself; use another name' : `Scenario "${s.name}" is listed twice`,
+      });
+    }
+    seen.add(key);
+  });
+});
+
 export const modelSchema = z.object({
   schemaVersion: z.literal(SCHEMA_VERSION),
   meta,
@@ -166,9 +202,12 @@ export const modelSchema = z.object({
   terminal,
   bridge,
   comps,
+  /** Optional. Other cases, each valued next to the base model. */
+  scenarios: scenarios.optional(),
 });
 
 export type Model = z.infer<typeof modelSchema>;
+export type Scenario = z.infer<typeof scenario>;
 
 export type ValidationIssue = { path: string; message: string };
 

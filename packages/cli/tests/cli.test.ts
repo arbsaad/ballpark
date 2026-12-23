@@ -140,6 +140,15 @@ describe("cli", () => {
     expect(JSON.parse(j.out.join("\n")).impliedByMarketPrice.rate).toBeCloseTo(0.0693, 3);
   });
 
+  it("prints each scenario, as text and JSON", async () => {
+    const h = harness();
+    await run(["value", "m.json"], h.io);
+    expect(h.out.join("\n")).toMatch(/Bear +62\.72\nBull +94\.26/);
+    const j = harness();
+    await run(["value", "m.json", "--json"], j.io);
+    expect(JSON.parse(j.out.join("\n")).scenarios.map((s: { name: string; error: string | null }) => [s.name, s.error])).toEqual([["Bear", null], ["Bull", null]]);
+  });
+
   it("import writes a draft that does not validate until it is finished", async () => {
     const annual = { start: "2025-01-01", end: "2025-12-31", val: 1e9, accn: "1-26-1", form: "10-K", filed: "2026-02-20" };
     const responses: Record<string, unknown> = {

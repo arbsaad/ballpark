@@ -16,7 +16,8 @@ export type EngineErrorCode =
   | "NO_VALID_MULTIPLES"
   | "INVALID_AXIS"
   | "NO_IMPLIED_VALUE"
-  | "AMBIGUOUS_IMPLIED_VALUE";
+  | "AMBIGUOUS_IMPLIED_VALUE"
+  | "INVALID_SCENARIO";
 
 export type EngineError = { code: EngineErrorCode; message: string };
 
