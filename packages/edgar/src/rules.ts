@@ -1,7 +1,8 @@
 /**
  * Which US GAAP tags can supply each model field, best first. The first option
  * whose `sum` tags are all present for the period wins. Each `plus` group adds
- * the first tag it finds, or nothing. `review` marks an option as a fallback a
+ * the first tag it finds, or nothing. An option that adds up to zero gives way to
+ * a later one that does not. `review` marks an option as a fallback a
  * person must confirm. See docs/edgar-import.md.
  */
 export type Option = { sum: string[]; plus?: string[][]; review?: string };
@@ -33,7 +34,7 @@ export const ANNUAL_RULES = {
     { sum: ["DepreciationDepletionAndAmortization"] },
     { sum: ["DepreciationAmortizationAndAccretionNet"] },
     { sum: ["DepreciationAndAmortization"] },
-    { sum: ["Depreciation", "AmortizationOfIntangibleAssets"] },
+    { sum: ["Depreciation", "AmortizationOfIntangibleAssets"], review: "added up from note disclosures, which can be rounded or leave out other amortization" },
     { sum: ["Depreciation"], review: "only depreciation was found; amortization may be missing" },
   ],
   capex: [
@@ -43,6 +44,7 @@ export const ANNUAL_RULES = {
   ],
   netIncome: [
     { sum: ["NetIncomeLoss"] },
+    { sum: ["NetIncomeLossAvailableToCommonStockholdersBasic"] },
     { sum: ["ProfitLoss"], review: "includes income belonging to minority shareholders" },
   ],
 } satisfies Record<string, Option[]>;

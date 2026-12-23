@@ -23,6 +23,10 @@ export type DraftResult = { ok: true; draft: Draft } | { ok: false; message: str
 const HISTORY_YEARS = 5;
 const FORECAST_YEARS = 5;
 const MILLION = 1e6;
+/** A year, plus the time a late filer takes to report. */
+const MAX_AGE_DAYS = 480;
+const YEAR_TAGS = ["NetIncomeLoss", "ProfitLoss", "NetIncomeLossAvailableToCommonStockholdersBasic"];
+const DA_TOTALS = ["DepreciationDepletionAndAmortization", "DepreciationAmortizationAndAccretionNet", "DepreciationAndAmortization"];
 // Proxy statements also carry tagged net income, rounded, so only financial reports count.
 const ANNUAL_FORMS = /^(10-K|10-KT|8-K)(\/A)?$/;
 const BALANCE_FORMS = /^(10-K|10-KT|10-Q|8-K)(\/A)?$/;
@@ -51,6 +55,7 @@ const isYear = (f: Fact) => f.start !== undefined && daysBetween(f.start, f.end)
 type Found = { value: number; tags: string[]; facts: Fact[]; reasons: string[]; notes: string[] };
 
 function applyRules(units: Units, options: Option[], end: string, annual: boolean): Found | null {
+  let zero: Found | null = null;
   for (const o of options) {
     const parts = o.sum.map((t) => ({ t, hit: pick(units, t, end, annual) }));
     if (parts.some((p) => !p.hit)) continue;
@@ -63,9 +68,12 @@ function applyRules(units: Units, options: Option[], end: string, annual: boolea
       if (hit?.restatedFrom) notes.push(`${t} was ${hit.restatedFrom.val / MILLION} when first filed on ${hit.restatedFrom.filed}`);
     }
     const reasons = o.review ? [o.review] : [];
-    return { value: parts.reduce((s, p) => s + p.hit!.fact.val, 0), tags: parts.map((p) => p.t), facts: parts.map((p) => p.hit!.fact), reasons, notes };
+    const found = { value: parts.reduce((s, p) => s + p.hit!.fact.val, 0), tags: parts.map((p) => p.t), facts: parts.map((p) => p.hit!.fact), reasons, notes };
+    // Some filers leave a zero in a tag they no longer use.
+    if (found.value !== 0) return found;
+    zero ??= found;
   }
-  return null;
+  return zero;
 }
 
 /**
@@ -95,10 +103,14 @@ export function draftModel(factsInput: unknown, submissionsInput: unknown, valua
   const dei = known(company.facts.dei ?? {});
 
   const yearEnds = [
-    ...new Set((gaap.NetIncomeLoss ?? gaap.ProfitLoss)?.units.USD?.filter((f) => isYear(f) && /^10-K/.test(f.form)).map((f) => f.end) ?? []),
+    // Filers switch tags, so one tag's last year is not always the last year reported.
+    ...new Set(YEAR_TAGS.flatMap((t) => gaap[t]?.units.USD ?? []).filter((f) => isYear(f) && /^10-K/.test(f.form)).map((f) => f.end)),
   ].sort();
   const latestYearEnd = yearEnds.at(-1);
   if (!latestYearEnd) return { ok: false, message: `No annual report in US dollars was filed on or before ${valuationDate}.` };
+  if (daysBetween(latestYearEnd, valuationDate) > MAX_AGE_DAYS) {
+    return { ok: false, message: `The last annual report before ${valuationDate} is for the year to ${latestYearEnd}, which is too old to value from.` };
+  }
   const balanceDate = (gaap.Assets?.units.USD ?? []).filter((f) => BALANCE_FORMS.test(f.form)).map((f) => f.end).sort().at(-1) ?? latestYearEnd;
 
   const fields: FieldReport[] = [];
@@ -147,9 +159,13 @@ export function draftModel(factsInput: unknown, submissionsInput: unknown, valua
       incomeChecks.push(`total profit less the minority share gives ${(total - minority) / MILLION}`);
     }
     const daChecks: string[] = [];
+    const totals = DA_TOTALS.map(at).filter((v) => v !== undefined);
+    if (totals.length > 1 && Math.max(...totals) > Math.min(...totals) * 1.01) {
+      daChecks.push(`the filing has more than one total: ${[...new Set(totals)].map((v) => v / MILLION).join(", ")}`);
+    }
     const amortization = at("AmortizationOfIntangibleAssets") ?? 0;
     if (found.da && (at("Depreciation") ?? 0) + amortization > found.da.value * 1.01) {
-      daChecks.push(`smaller than its parts; intangible amortization alone is ${amortization / MILLION}`);
+      daChecks.push(`smaller than depreciation plus intangible amortization, ${((at("Depreciation") ?? 0) + amortization) / MILLION}`);
     }
     const p = `historicals.${year}`;
     return {
@@ -162,9 +178,22 @@ export function draftModel(factsInput: unknown, submissionsInput: unknown, valua
     };
   });
 
+  /** The long-term debt total, when filed, shows whether the current portion was missed or counted twice. */
+  const debtChecks = (found: Found, end: string): string[] => {
+    if (!found.tags.includes("LongTermDebtNoncurrent") || found.reasons.length > 0) return [];
+    const part = (tag: string) => pick(gaap, tag, end, false)?.fact.val;
+    const total = part("LongTermDebt");
+    const current = found.tags.includes("LongTermDebtCurrent") ? (part("LongTermDebtCurrent") ?? 0) : 0;
+    const longTerm = (part("LongTermDebtNoncurrent") ?? 0) + current;
+    if (total !== undefined && longTerm > total * 1.01) return [`long-term debt adds up to ${longTerm / MILLION}, but the filing's total is ${total / MILLION}`];
+    const hasCurrent = found.tags.includes("LongTermDebtCurrent") || found.tags.includes("DebtCurrent");
+    if (!hasCurrent && (total === undefined || Math.abs(total - found.value) > 0.01 * total)) return ["no current portion of long-term debt was found"];
+    return [];
+  };
+
   const balance = (k: keyof typeof BALANCE_RULES): Blank => {
     const current = applyRules(gaap, BALANCE_RULES[k], balanceDate, false);
-    if (current || balanceDate === latestYearEnd) return record(`bridge.${k}`, current, balanceDate, false);
+    if (current || balanceDate === latestYearEnd) return record(`bridge.${k}`, current, balanceDate, false, k === "debt" && current ? debtChecks(current, balanceDate) : []);
     const older = applyRules(gaap, BALANCE_RULES[k], latestYearEnd, false);
     return record(`bridge.${k}`, older, latestYearEnd, false, [`not in the ${balanceDate} balance sheet; this is from the last annual report`]);
   };
