@@ -164,7 +164,7 @@ export function draftModel(factsInput: unknown, submissionsInput: unknown, valua
       daChecks.push(`the filing has more than one total: ${[...new Set(totals)].map((v) => v / MILLION).join(", ")}`);
     }
     const amortization = at("AmortizationOfIntangibleAssets") ?? 0;
-    if (found.da && (at("Depreciation") ?? 0) + amortization > found.da.value * 1.01) {
+    if (found.da && (at("Depreciation") ?? 0) + amortization > Math.max(found.da.value, 0) * 1.01) {
       daChecks.push(`smaller than depreciation plus intangible amortization, ${((at("Depreciation") ?? 0) + amortization) / MILLION}`);
     }
     const p = `historicals.${year}`;
@@ -185,8 +185,8 @@ export function draftModel(factsInput: unknown, submissionsInput: unknown, valua
     const total = part("LongTermDebt");
     const current = found.tags.includes("LongTermDebtCurrent") ? (part("LongTermDebtCurrent") ?? 0) : 0;
     const longTerm = (part("LongTermDebtNoncurrent") ?? 0) + current;
-    if (total !== undefined && longTerm > total * 1.01) return [`long-term debt adds up to ${longTerm / MILLION}, but the filing's total is ${total / MILLION}`];
     const hasCurrent = found.tags.includes("LongTermDebtCurrent") || found.tags.includes("DebtCurrent");
+    if (total !== undefined && (longTerm > total * 1.01 || (found.tags.includes("LongTermDebtCurrent") && longTerm < total * 0.99))) return [`long-term debt adds up to ${longTerm / MILLION}, but the filing's total is ${total / MILLION}`];
     if (!hasCurrent && (total === undefined || Math.abs(total - found.value) > 0.01 * total)) return ["no current portion of long-term debt was found"];
     return [];
   };

@@ -1,4 +1,4 @@
-import type { Model } from "@ballpark/engine";
+import { impliedByPrice, type Lever, type Model } from "@ballpark/engine";
 import type { Controls, Evaluation } from "@ballpark/engine";
 import { fmtMultiple, fmtNumber, fmtPct, fmtPrice } from "../lib/format";
 import { Section } from "./ui";
@@ -253,6 +253,54 @@ export function Bridge({ ev, model }: { ev: Evaluation; model: Model }) {
       </div>
       {ev.perShareNote ? <p className="warn">{ev.perShareNote}</p> : null}
       <p className="note">Diluted shares by the treasury stock method, solved at the price it produces.</p>
+    </Section>
+  );
+}
+
+const LEVERS: [Lever, string][] = [
+  ["growth", "Average revenue growth"],
+  ["margin", "Average EBIT margin"],
+  ["rate", "Discount rate"],
+];
+
+/** Reverse DCF: what one input would have to be for the DCF to equal the market price. */
+export function ImpliedByMarket({ ev, controls, model }: { ev: Evaluation; controls: Controls; model: Model }) {
+  const market = ev.market;
+  if (!market) return null;
+  return (
+    <Section id="implied" title="What the market price implies">
+      <p className="note">
+        The DCF equals the market price of {fmtPrice(market.price)} if one of these changes and everything else stays as it is.
+      </p>
+      <div className="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Input</th>
+              <th>Model</th>
+              <th>Implied</th>
+            </tr>
+          </thead>
+          <tbody>
+            {LEVERS.map(([lever, label]) => {
+              const r = impliedByPrice(model, market.price, controls.method, ev.rate, lever);
+              return (
+                <tr key={lever}>
+                  <td>{label}</td>
+                  {r.ok ? (
+                    <>
+                      <td>{fmtPct(r.value.base, 2)}</td>
+                      <td>{fmtPct(r.value.implied, 2)}</td>
+                    </>
+                  ) : (
+                    <td colSpan={2}>{r.error.message}</td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </Section>
   );
 }

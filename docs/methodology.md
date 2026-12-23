@@ -216,3 +216,20 @@ The workbook is built from the same model as the screen, with every calculation 
 
 **Limits.** The number of option tranches is fixed at export. Numbers are checked against LibreOffice, not against Microsoft Excel itself; the functions used (`SUMIFS`, `SUMPRODUCT`, `EOMONTH`, `PERCENTILE`, `IFERROR`) behave the same in both, but Excel has not been run here.
 
+## 12. Reverse DCF
+
+The DCF asks what a company is worth given the assumptions. The reverse DCF asks which assumption would make it worth the market price. It fixes the price and solves for one input while the others stay as they are, the approach described by Takács, Ulbert and Fodor (2019, *Applied Economics*). When the unknown is the discount rate, the answer is an implied cost of capital, the rate that equates value and price, as in Gebhardt, Lee and Swaminathan (2001, *Journal of Accounting Research*). Neither paper's full model is used: Ballpark keeps its own projections and terminal value.
+
+| Input | What is solved | Range searched |
+|---|---|---|
+| Growth | The same number of points added to every year's revenue growth | -30 to +30 points |
+| Margin | The same number of points added to every year's EBIT margin | -50 to +50 points |
+| Discount rate | One rate for all years. With perpetual growth it starts just above the growth rate. | 1% to 40% |
+
+Growth and margin are reported as averages over the forecast years. The perpetual growth rate and the exit multiple do not change.
+
+**Method.** The range is cut into 120 steps, and the value per share is computed at each one with the same functions as the main valuation. A step where the value crosses the price is narrowed by bisection. The scan comes first because value does not always rise with growth: when growth needs a lot of working capital, more of it can lower the value, and two growth rates can then give the same price.
+
+**No answer.** `NO_IMPLIED_VALUE` means nothing in the range gives the price. `AMBIGUOUS_IMPLIED_VALUE` means more than one value does. Two crossings inside a single step would be missed.
+
+**Reading it.** Each line changes one input alone, so the three are alternatives and do not add up. An implied value far from the model's says that the market expects something else or that another input is wrong. It does not say which.
