@@ -4,15 +4,43 @@ Ballpark values a company two ways, with a discounted cash flow (DCF) and with m
 
 It opens on Colgate-Palmolive (NYSE: CL), valued on 3 December 2026. On that day the base DCF gives $77.00 a share against a market price of $98.46. The gap is a result of the assumptions I chose, and you can change every one of them and watch it move.
 
-It's a research tool, not investment advice.
+It's a research tool, not investment advice. There's a [live preview](https://ballpark.saad.services).
 
 ![Overview, dark theme](screenshots/overview-dark.png)
 
-More screenshots: [light theme](screenshots/overview-light.png), [full page](screenshots/full-page-dark.png), [mobile](screenshots/mobile-dark.png), [command line](screenshots/cli-value.png).
+More screenshots: [light theme](screenshots/overview-light.png), [full page](screenshots/full-page-dark.png), [mobile](screenshots/mobile-dark.png), [PDF report](screenshots/pdf-report.png), [command line](screenshots/cli-value.png).
 
-## Why I wrote it
+## How it's designed
 
-Most valuation spreadsheets I've seen mix inputs, logic and outputs in the same cells, and nobody can tell where a number came from. In Ballpark every input is stored with its source and a date, the calculations live in a separate engine with its own tests, and every calculated number can be traced back to the lines that produced it. It's aimed at finance students and junior analysts who want to check the work, not just read the answer.
+Most valuation spreadsheets I've seen mix inputs, logic and outputs in the same cells, and nobody can tell where a number came from. Two rules shape this one: every number must be traceable to its source, and the same inputs must always give the same answer.
+
+```mermaid
+flowchart LR
+  SEC[(SEC filings)] --> Import[Import] -->|draft with blanks and warnings| Person((Person))
+  Person --> File[/Model file: every input has a source and date/]
+  File --> Engine[Engine: validates, values, traces. No I/O]
+  Engine --> Web[Web page and PDF]
+  Engine --> CLI[Command line]
+  Engine --> Excel[Excel with live formulas]
+```
+
+| Decision | What it buys | What it costs |
+|---|---|---|
+| The engine never reads a file, a network or the clock | The same code runs in the browser, in Node and in tests, and an old model gives the same answer years later | Nothing refreshes itself |
+| The import leaves doubtful figures blank or marked | A person sees what is uncertain | A draft always needs work |
+| Filings are read as of the valuation date | No hindsight in an old valuation | Can disagree with databases that keep one version |
+| Errors are returned as values | An impossible model gives a coded error, never a `NaN` | More code at each call |
+| A scenario stores only its changes from the base | Correcting an input corrects every scenario | A scenario can't replace the forecast year by year |
+| No server and no database | No user data to protect, and it hosts anywhere | No sharing or history |
+
+How I know the numbers are right:
+
+- The engine reproduces printed results from three published worked examples, two in full and one in part.
+- Expected values in the tests come from a separate Python script that applies the written formulas.
+- LibreOffice recalculates every formula in 13 exported workbooks, and each cell must match the engine.
+- The import was scored on 30 companies, 10 of them after its rules were frozen. The [results](docs/accuracy.md) include what it gets wrong.
+
+[docs/system-design.md](docs/system-design.md) has the reasoning in full, how each failure is handled, and what would change at a larger scale.
 
 ## What it does
 
@@ -21,12 +49,11 @@ Most valuation spreadsheets I've seen mix inputs, logic and outputs in the same 
 - Bridges enterprise value to a price per share, with options and RSUs handled by the treasury stock method, solved exactly rather than by iteration.
 - Values the company on peer multiples (EV/EBITDA, EV/Sales, P/E) and lets you untick peers to see what changes.
 - Works backwards from the market price to the growth, margin or discount rate it implies.
+- Values bull and bear scenarios beside the base case, each change with its own source.
 - Drafts a model from a US company's SEC filings, with a source on every figure and a warning on the doubtful ones.
 - Shows sensitivity grids and the football field.
-- Saves and loads a model as JSON, and exports to Excel with live formulas.
+- Saves and loads a model as JSON, and exports to Excel with live formulas and a scenario switch, or to a PDF report.
 - Runs from the command line without a browser.
-
-For how it fits together and why, read [docs/system-design.md](docs/system-design.md). The import's results on companies it had never seen, failures included, are in [docs/accuracy.md](docs/accuracy.md).
 
 The web interface runs entirely in the browser. Nothing is sent anywhere and nothing is stored.
 
@@ -35,7 +62,7 @@ The web interface runs entirely in the browser. Nothing is sent anywhere and not
 You need Node 20 or later (`.nvmrc` says 22) and [pnpm](https://pnpm.io).
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/arbsaad/ballpark.git
 cd ballpark
 pnpm install
 pnpm --filter @ballpark/web dev
@@ -85,7 +112,7 @@ The site is written to `apps/web/out/`. Copy its contents to whatever folder you
 
 ## How it's built
 
-TypeScript in strict mode, with Zod for the model schema, Vitest for tests and pnpm workspaces. The interface is Next.js 15 and React 19. The football field is plain HTML and CSS, so there's no charting library, and the fonts are self-hosted IBM Plex. The Excel export uses [ExcelJS](https://github.com/exceljs/exceljs) and is only loaded when you click export.
+TypeScript in strict mode, with Zod for the model schema, Vitest for tests and pnpm workspaces. The interface is Next.js 15 and React 19. The football field is plain HTML and CSS, so there's no charting library, and the fonts are self-hosted IBM Plex. The Excel export uses [ExcelJS](https://github.com/exceljs/exceljs) and is only loaded when you click export. The PDF is the browser's own print output with a layout made for paper, so it needs no library.
 
 ```
 ballpark/
@@ -99,7 +126,7 @@ ballpark/
 └── screenshots/
 ```
 
-Two design decisions are worth knowing about. Errors are returned as values, so an impossible model (terminal growth at or above the discount rate, say) gives a typed error instead of a NaN. And the engine never reads the clock: the valuation date is an input. [docs/architecture.md](docs/architecture.md) has the rest, and [docs/methodology.md](docs/methodology.md) has every formula.
+[docs/architecture.md](docs/architecture.md) describes the modules, and [docs/methodology.md](docs/methodology.md) has every formula.
 
 ## Testing
 
@@ -108,9 +135,9 @@ pnpm typecheck
 pnpm test
 ```
 
-There are 203 tests: 140 for the engine, 17 for the EDGAR import, 12 for the Excel export, 14 for the command line and 20 for the interface. Most expected values come from a separate script that applies the formulas in the methodology document, and the engine also reproduces the printed results of three published worked examples (two in full, one in part; see section 8 of the methodology).
+There are 222 tests: 153 for the engine, 17 for the EDGAR import, 17 for the Excel export, 15 for the command line and 20 for the interface. Most expected values come from a separate script that applies the formulas in the methodology document, and the engine also reproduces the printed results of three published worked examples (two in full, one in part; see section 8 of the methodology).
 
-The Excel tests do something I'm fairly pleased with. Each workbook is recalculated in LibreOffice and every formula cell is compared with the engine's number, across nine scenarios. They're skipped if LibreOffice isn't installed, and CI installs it.
+The Excel tests do something I'm fairly pleased with. Each workbook is recalculated in LibreOffice and every formula cell is compared with the engine's number, across 13 cases. They're skipped if LibreOffice isn't installed, and CI installs it.
 
 ## Known limitations
 
@@ -119,15 +146,13 @@ The Excel tests do something I'm fairly pleased with. Each workbook is recalcula
 - Colgate's FY2025 GAAP net income includes an impairment charge and I couldn't verify an adjusted figure, so the P/E method isn't applied to it.
 - Options and RSUs are aggregate tranches. Vesting, performance conditions and convertibles aren't modelled, and neither are net operating losses or a full balance sheet.
 - The football-field ranges are sensitivity and percentile ranges, not confidence intervals.
+- Scenarios are written in the model file; the interface shows them but can't edit them. A change applies to every forecast year alike.
+- The PDF comes from the browser's print dialog, so there's no PDF command, and page breaks vary a little between browsers. It has been checked in Chrome.
 - Edits are lost on reload unless you save the model file.
 - The Excel export fixes the number of option tranches at export time and has no chart (the football field is a table). Its formulas are verified against LibreOffice, not Microsoft Excel itself.
 - The published-example tests cover discounting, terminal value and the equity bridge, but not the projection module, because the sources print free cash flow directly. One of them (LIUC) uses a non-standard terminal value convention and is only checked in part.
 - The EDGAR import misses figures filed under custom tags and share counts for companies with several share classes. See [docs/edgar-import.md](docs/edgar-import.md).
 - Non-financial companies only.
-
-## Roadmap
-
-Not built yet: scenarios (base, bull, bear), a PDF memo and a hosted demo.
 
 ## Data sources
 

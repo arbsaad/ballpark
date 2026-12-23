@@ -2,6 +2,7 @@ import { bridgeToEquity, type BridgeResult } from "../bridge/bridge";
 import { treasuryStockPrice } from "../bridge/treasury";
 import { computeComps, impliedFromComps, type CompsResult, type ImpliedValuation } from "../comps/comps";
 import { computeDcf, type DcfResult } from "../dcf";
+import { computeScenarios, type ScenarioOutcome } from "../scenarios/scenarios";
 import type { Model } from "../schema/model";
 import { centredAxis, sensitivityGrid } from "../sensitivity/sensitivity";
 import type { TerminalOutcome } from "../terminal/terminal";
@@ -50,6 +51,8 @@ export type Evaluation = {
   implied: ImpliedValuation;
   target: { year: number; ebitda: number; sales: number; netIncome: number | null };
   football: FootballRow[];
+  /** The model's scenarios, valued with the selected method. Empty when it has none. */
+  scenarios: ScenarioOutcome[];
   /** Market price and how far the DCF value per share sits from it, when the model has a price. */
   market: { price: number; asOf: string; source: string; gapToPrice: number | null } | null;
   trace: TraceLine[];
@@ -185,6 +188,19 @@ export function evaluate(model: Model, controls: Controls): EvaluationResult {
       high: exitRange.high,
     });
   }
+  const scenarios = computeScenarios(model, controls.method, rate);
+  const valued = scenarios.flatMap((s) => (s.result.ok ? [{ name: s.scenario.name, price: s.result.value.perShare }] : []));
+  if (perShare !== null && valued.length > 0) {
+    const prices = [perShare, ...valued.map((s) => s.price)];
+    football.push({
+      id: "scenarios",
+      label: "DCF, scenarios",
+      detail: `${valued.map((s) => s.name).join(", ")} and base`,
+      low: Math.min(...prices),
+      mid: perShare,
+      high: Math.max(...prices),
+    });
+  }
   const addEv = (id: string, label: string, detail: string, r: ImpliedValuation["evFromEbitda"]) => {
     if (!r.ok) return;
     const low = perShareFor(model, r.value.low);
@@ -234,6 +250,7 @@ export function evaluate(model: Model, controls: Controls): EvaluationResult {
       implied,
       target,
       football,
+      scenarios,
       market: model.marketPrice
         ? {
             price: model.marketPrice.value,

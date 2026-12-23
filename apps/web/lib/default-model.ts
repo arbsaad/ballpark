@@ -177,6 +177,22 @@ export const DEFAULT_INPUT = {
     // changed, but the figures above are pre-deal, so it is listed and left out of the statistics.
     excluded: ["KMB"],
   },
+  scenarios: [
+    {
+      name: "Bear",
+      revenueGrowth: assume(-0.01, "Private label takes share and pricing stalls."),
+      ebitMargin: assume(-0.015, "Input costs are not passed on."),
+      terminalGrowth: assume(-0.005, "Closer to long-run inflation."),
+      exitMultiple: assume(-2, "Market pays less for slower growth."),
+    },
+    {
+      name: "Bull",
+      revenueGrowth: assume(0.015, "Emerging markets and pet nutrition grow faster."),
+      ebitMargin: assume(0.02, "Pricing and mix hold."),
+      terminalGrowth: assume(0.0025, "Still below the risk-free rate."),
+      exitMultiple: assume(2, "Nearer the peer median."),
+    },
+  ],
 };
 
 export function loadDefault(): Model {

@@ -26,6 +26,21 @@ Every input is an object with a value, a source and a date:
 | `terminal` | Sourced `growth` and `exitMultiple`. |
 | `bridge` | Sourced `debt`, `leases`, `minorityInterest`, `preferred`, `cash`, `investments`, and `shares`: `basic`, `rsus`, and `options` as a list of tranches, each with a sourced `count` and `strike`. |
 | `comps` | `peers` (each with `name`, `ticker`, sourced `price`, `sharesOutstanding`, `debt`, `cash`, `ebitda`, `sales`, `netIncome`, and optional `minorityInterest`, `preferred`, `rsus`, `options`) and `excluded`, a list of tickers to leave out of the statistics. |
+| `scenarios` | Optional, up to six. Each has a unique `name` and one or more sourced changes: `revenueGrowth`, `ebitMargin`, `discountRate`, `terminalGrowth`, `exitMultiple`. |
+
+## Scenarios
+
+A scenario holds only what differs from the base model, as amounts to add:
+
+```json
+{
+  "name": "Bear",
+  "revenueGrowth": { "value": -0.01, "source": "Ballpark author assumption", "asOf": "2026-12-03" },
+  "exitMultiple": { "value": -2, "source": "Ballpark author assumption", "asOf": "2026-12-03" }
+}
+```
+
+This takes one point off growth in every forecast year and two turns off the exit multiple. A misspelt field is rejected rather than ignored, and the name "Base" is reserved.
 
 ## Rules worth knowing
 

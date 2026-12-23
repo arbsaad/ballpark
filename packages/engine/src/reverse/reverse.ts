@@ -1,6 +1,7 @@
 import { bridgeToEquity } from "../bridge/bridge";
 import { computeDcf } from "../dcf";
 import { err, ok, type Result } from "../errors/result";
+import { shiftForecast } from "../scenarios/scenarios";
 import type { Model } from "../schema/model";
 import type { Method } from "../valuation/valuation";
 
@@ -30,11 +31,7 @@ const mean = (xs: { value: number }[]) => xs.reduce((s, x) => s + x.value, 0) / 
 export function impliedByPrice(model: Model, price: number, method: Method, rate: number, lever: Lever): Result<Implied> {
   const a = model.assumptions;
   const valueAt = (x: number): number | null => {
-    const shift = (list: typeof a.revenueGrowth) => list.map((s) => ({ ...s, value: s.value + x }));
-    const m: Model =
-      lever === "rate"
-        ? model
-        : { ...model, assumptions: { ...a, ...(lever === "growth" ? { revenueGrowth: shift(a.revenueGrowth) } : { ebitMargin: shift(a.ebitMargin) }) } };
+    const m = lever === "rate" ? model : shiftForecast(model, { [lever]: x });
     const dcf = computeDcf(m, lever === "rate" ? x : rate);
     if (!dcf.ok) return null;
     const terminal = dcf.value[method];

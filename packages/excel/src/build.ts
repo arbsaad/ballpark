@@ -1,4 +1,4 @@
-import { buildGrid, evaluate, type Controls, type Evaluation, type Grid, type Model } from "@ballpark/engine";
+import { applyScenario, buildGrid, evaluate, type Controls, type Evaluation, type Grid, type Model } from "@ballpark/engine";
 import type { Workbook } from "exceljs";
 import { col, excelSerial, FMT, NA, Sheet, type Cached } from "./sheet";
 
@@ -10,6 +10,8 @@ export type BuildOptions = {
    * compute every cell itself.
    */
   withResults?: boolean;
+  /** Name of the scenario the workbook opens on. Default: the base model. */
+  scenario?: string;
   /** YYYY-MM-DD printed on the About sheet. */
   generatedOn: string;
 };
@@ -18,6 +20,7 @@ export type BuildResult =
   | { ok: true; workbook: Workbook }
   | { ok: false; message: string };
 
+const BASE = "Base";
 const GORDON = "Perpetual growth";
 const EXIT = "Exit multiple";
 
@@ -47,11 +50,24 @@ function joinSources(fields: readonly { source: string; asOf: string }[]): strin
 export async function buildWorkbook(model: Model, controls: Controls, options: BuildOptions): Promise<BuildResult> {
   const evaluated = evaluate(model, controls);
   if (!evaluated.ok) return { ok: false, message: `${evaluated.message} (${evaluated.code})` };
-  const ev = evaluated.value;
+  const base = evaluated.value;
+  // Input cells always hold the base model. Calculated cells hold the scenario the workbook opens on.
+  let ev = base;
+  let live = model;
+  const active = model.scenarios?.find((s) => s.name === options.scenario);
+  if (options.scenario !== undefined && !active) return { ok: false, message: `The model has no scenario called "${options.scenario}"` };
+  if (active) {
+    const applied = applyScenario(model, base.rate, active);
+    if (!applied.ok) return { ok: false, message: `${applied.error.message} (${applied.error.code})` };
+    const run = evaluate(applied.value.model, { method: controls.method, rateOverride: applied.value.rate });
+    if (!run.ok) return { ok: false, message: `${run.message} (${run.code})` };
+    live = applied.value.model;
+    ev = run.value;
+  }
   const wr = options.withResults ?? true;
 
-  const gordonGrid = controls.method === "gordon" ? ev.grid : buildGrid(model, "gordon", ev.rate);
-  const exitGrid = controls.method === "exit" ? ev.grid : buildGrid(model, "exit", ev.rate);
+  const gordonGrid = controls.method === "gordon" ? ev.grid : buildGrid(live, "gordon", ev.rate);
+  const exitGrid = controls.method === "exit" ? ev.grid : buildGrid(live, "exit", ev.rate);
   if (!gordonGrid || !exitGrid) return { ok: false, message: "Sensitivity axes could not be built (INVALID_AXIS)" };
 
   const { default: ExcelJS } = await import("exceljs");
@@ -61,6 +77,7 @@ export async function buildWorkbook(model: Model, controls: Controls, options: B
 
   const about = new Sheet(wb.addWorksheet("About"), wr);
   const inputs = new Sheet(wb.addWorksheet("Inputs"), wr);
+  const scenarioSheet = model.scenarios?.length ? new Sheet(wb.addWorksheet("Scenarios"), wr) : null;
   const optionsSheet = new Sheet(wb.addWorksheet("Options"), wr);
   const waccSheet = new Sheet(wb.addWorksheet("WACC"), wr);
   const dcf = new Sheet(wb.addWorksheet("DCF"), wr);
@@ -165,8 +182,8 @@ export async function buildWorkbook(model: Model, controls: Controls, options: B
   sourcedRow("Target debt / capital", w.targetDebtToCapital, FMT.pct, "DebtToCap");
 
   section("Terminal value");
-  sourcedRow("Perpetual growth rate", model.terminal.growth, FMT.pct, "TermGrowth");
-  sourcedRow("Exit multiple (EV / EBITDA)", model.terminal.exitMultiple, FMT.multiple, "ExitMultiple");
+  sourcedRow("Perpetual growth rate", model.terminal.growth, FMT.pct, scenarioSheet ? "BaseTermGrowth" : "TermGrowth");
+  sourcedRow("Exit multiple (EV / EBITDA)", model.terminal.exitMultiple, FMT.multiple, scenarioSheet ? "BaseExitMultiple" : "ExitMultiple");
 
   section("Balance sheet and shares");
   const b = model.bridge;
@@ -208,6 +225,58 @@ export async function buildWorkbook(model: Model, controls: Controls, options: B
     `SUMIFS(Inputs!$B$${histStart}:$B$${histEnd},Inputs!$F$${histStart}:$F$${histEnd},${yearExpr},Inputs!$G$${histStart}:$G$${histEnd},"${metric}")`;
   const latestYear = `MAX(Inputs!$F$${histStart}:$F$${histEnd})`;
   inputs.ws.views = [{ state: "frozen", ySplit: 4 }];
+
+  // ------------------------------------------------------------- Scenarios
+  if (scenarioSheet) {
+    const list = model.scenarios!;
+    const lastC = col(3 + list.length);
+    scenarioSheet.widths([44, 16, 12, ...list.map(() => 16)]);
+    scenarioSheet.v("A1", "Scenarios", { bold: true });
+    scenarioSheet.v("A2", "Choose a scenario in B4 and the whole workbook recalculates. Each column holds changes added to the base inputs; the Inputs sheet does not change.");
+    scenarioSheet.v("A4", "Scenario in use", { bold: true });
+    scenarioSheet.v("B4", active?.name ?? BASE, { input: true, bold: true });
+    scenarioSheet.ws.getCell("B4").dataValidation = { type: "list", allowBlank: false, formulae: [`$C$6:$${lastC}$6`] };
+    name("Scenarios", "B4", "ScenarioName");
+    ["Change", "In use", BASE, ...list.map((s) => s.name)].forEach((h, i) => scenarioSheet.heading(`${col(i + 1)}6`, h));
+    const changes = [
+      ["Revenue growth, every year", "revenueGrowth", FMT.pct, "ShiftGrowth"],
+      ["EBIT margin, every year", "ebitMargin", FMT.pct, "ShiftMargin"],
+      ["Discount rate", "discountRate", FMT.pct, "ShiftRate"],
+      ["Perpetual growth rate", "terminalGrowth", FMT.pct, "ShiftTermGrowth"],
+      ["Exit multiple (turns)", "exitMultiple", FMT.multiple, "ShiftMultiple"],
+    ] as const;
+    changes.forEach(([label, key, fmt, nm], i) => {
+      const row = 7 + i;
+      scenarioSheet.v(`A${row}`, label);
+      scenarioSheet.f(`B${row}`, `INDEX($C${row}:$${lastC}${row},MATCH(ScenarioName,$C$6:$${lastC}$6,0))`, active?.[key]?.value ?? 0, { fmt });
+      name("Scenarios", `B${row}`, nm);
+      scenarioSheet.v(`C${row}`, 0, { fmt });
+      list.forEach((s, j) => scenarioSheet.v(`${col(4 + j)}${row}`, s[key]?.value ?? 0, { input: true, fmt }));
+    });
+    scenarioSheet.v("A13", "Perpetual growth rate used");
+    scenarioSheet.f("B13", "BaseTermGrowth+ShiftTermGrowth", live.terminal.growth.value, { fmt: FMT.pct });
+    name("Scenarios", "B13", "TermGrowth");
+    scenarioSheet.v("A14", "Exit multiple used");
+    scenarioSheet.f("B14", "IF(BaseExitMultiple+ShiftMultiple>0,BaseExitMultiple+ShiftMultiple,NA())", live.terminal.exitMultiple.value, { fmt: FMT.multiple });
+    name("Scenarios", "B14", "ExitMultiple");
+    scenarioSheet.v("A16", "Value per share", { bold: true });
+    scenarioSheet.f("B16", "ValuePerShare", ev.perShare ?? NA, { fmt: FMT.price, bold: true });
+    scenarioSheet.v("A17", "Ballpark at export (typed in, not a formula)");
+    [base.perShare, ...base.scenarios.map((s) => (s.result.ok ? s.result.value.perShare : null))].forEach((p, i) =>
+      scenarioSheet.v(`${col(3 + i)}17`, p ?? "n/m", { fmt: FMT.price, align: "right" }),
+    );
+    ["Source of each change", "Scenario", "As of", "Note"].forEach((h, i) => scenarioSheet.heading(`${col(i + 1)}19`, h));
+    let row = 20;
+    for (const s of list) {
+      for (const [label, key] of changes) {
+        const f = s[key];
+        if (!f) continue;
+        [`${label}: ${f.source}`, s.name, f.asOf, f.note ?? ""].forEach((t, i) => scenarioSheet.v(`${col(i + 1)}${row}`, t));
+        row += 1;
+      }
+    }
+  }
+  const shifted = (formula: string, nm: string) => (scenarioSheet ? `${formula}+${nm}` : formula);
 
   // --------------------------------------------------------------- Options
   optionsSheet.widths([12, 18, 12, 44, 12, 22, 22]);
@@ -259,8 +328,8 @@ export async function buildWorkbook(model: Model, controls: Controls, options: B
     name("WACC", `B${row}`, nm);
   });
   waccSheet.v("A9", "Discount rate used", { bold: true });
-  waccSheet.f("B9", "IF(ISNUMBER(RateOverride),RateOverride,Wacc)", ev.rate, { fmt: FMT.pct, bold: true });
-  waccSheet.f("C9", 'IF(ISNUMBER(RateOverride),"Override entered on the Inputs sheet","WACC from the inputs above")', ev.rateSource === "override" ? "Override entered on the Inputs sheet" : "WACC from the inputs above");
+  waccSheet.f("B9", shifted("IF(ISNUMBER(RateOverride),RateOverride,Wacc)", "ShiftRate"), ev.rate, { fmt: FMT.pct, bold: true });
+  waccSheet.f("C9", 'IF(ISNUMBER(RateOverride),"Override entered on the Inputs sheet","WACC from the inputs above")', base.rateSource === "override" ? "Override entered on the Inputs sheet" : "WACC from the inputs above");
   name("WACC", "B9", "DiscountRate");
 
   // ------------------------------------------------------------------- DCF
@@ -308,7 +377,7 @@ export async function buildWorkbook(model: Model, controls: Controls, options: B
 
   dcf.v(`B${R.year - 1}`, "Base year");
   dcf.f(`B${R.year}`, "FirstYear-1", fiscal.firstProjectedYear - 1, { fmt: FMT.int, bold: true });
-  const baseRevenue = ev.dcf.years[0] ? ev.dcf.years[0].revenue / (1 + a.revenueGrowth[0]!.value) : 0;
+  const baseRevenue = ev.dcf.years[0] ? ev.dcf.years[0].revenue / (1 + live.assumptions.revenueGrowth[0]!.value) : 0;
   dcf.f(`B${R.rev}`, hist("revenue", `B${R.year}`), baseRevenue, { fmt: FMT.money });
 
   const years0 = ev.dcf.years;
@@ -317,8 +386,8 @@ export async function buildWorkbook(model: Model, controls: Controls, options: B
     const c = col(3 + i);
     const p = col(2 + i);
     dcf.f(`${c}${R.year}`, `${p}${R.year}+1`, y.year, { fmt: FMT.int, bold: true });
-    dcf.f(`${c}${R.growth}`, growthAddr[i]!, a.revenueGrowth[i]!.value, { fmt: FMT.pct1 });
-    dcf.f(`${c}${R.margin}`, marginAddr[i]!, a.ebitMargin[i]!.value, { fmt: FMT.pct1 });
+    dcf.f(`${c}${R.growth}`, shifted(growthAddr[i]!, "ShiftGrowth"), live.assumptions.revenueGrowth[i]!.value, { fmt: FMT.pct1 });
+    dcf.f(`${c}${R.margin}`, shifted(marginAddr[i]!, "ShiftMargin"), live.assumptions.ebitMargin[i]!.value, { fmt: FMT.pct1 });
     dcf.f(`${c}${R.rev}`, `${p}${R.rev}*(1+${c}${R.growth})`, y.revenue, { fmt: FMT.money });
     dcf.f(`${c}${R.ebit}`, `${c}${R.rev}*${c}${R.margin}`, y.ebit, { fmt: FMT.money });
     dcf.f(`${c}${R.da}`, `${c}${R.rev}*DaPct`, y.da, { fmt: FMT.money });
@@ -718,6 +787,7 @@ export async function buildWorkbook(model: Model, controls: Controls, options: B
     ["How to use it", true],
     ["Blue cells on the Inputs, Options and Comps sheets are inputs. Everything else is a formula, so changing an input recalculates the whole workbook.", false],
     [`The terminal value method is a drop-down on the Inputs sheet ("${GORDON}" or "${EXIT}"). Both methods are always calculated.`, false],
+    ...(scenarioSheet ? [["The Scenarios sheet has a drop-down that switches the whole workbook between the base model and each scenario.", false] as const] : []),
     ["The Reconciliation sheet compares this workbook with the figures Ballpark showed when the file was exported.", false],
     ["", false],
     ["Limits of this file", true],

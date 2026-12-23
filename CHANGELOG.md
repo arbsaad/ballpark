@@ -28,6 +28,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - SEC EDGAR import (`packages/edgar`, `ballpark import`): drafts a model from a US company's filings as of a date, with a source on every figure, and marks or leaves blank what is uncertain. Scored on 30 companies in `docs/accuracy.md`.
 - Reverse DCF: the growth, margin or discount rate implied by the market price, in the interface, the text report and `--json`.
 - `docs/system-design.md`, `docs/edgar-import.md` and `docs/accuracy.md`.
+- Scenarios: named changes to the base model, each with a source, valued by the full engine and shown in the interface, football field, command-line report and `--json`. The Excel workbook has a drop-down that switches every formula between them.
+- PDF report from the interface, printed by the browser with a layout for paper and the assumptions and their sources as an appendix.
 - New web layout: the football field sits beside the headline value, key figures and assumptions stay in view while scrolling, and the chart is readable on a phone.
 
 ### Changed

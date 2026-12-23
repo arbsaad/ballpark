@@ -1,7 +1,7 @@
 export { isoDate, sourced, sourcedNumber } from "./schema/sourced";
 export type { Sourced } from "./schema/sourced";
 export { modelSchema, parseModel, SCHEMA_VERSION } from "./schema/model";
-export type { Model, ParseResult, ValidationIssue } from "./schema/model";
+export type { Model, ParseResult, Scenario, ValidationIssue } from "./schema/model";
 
 export { ok, err } from "./errors/result";
 export type { Result, EngineError, EngineErrorCode } from "./errors/result";
@@ -50,6 +50,9 @@ export type { Controls, Evaluation, FootballRow, Grid, GridCell, Method } from "
 
 export { impliedByPrice } from "./reverse/reverse";
 export type { Implied, Lever } from "./reverse/reverse";
+
+export { applyScenario, computeScenarios } from "./scenarios/scenarios";
+export type { ScenarioOutcome } from "./scenarios/scenarios";
 
 export { readModelText, writeModelText, modelFileName, workbookFileName, MAX_MODEL_BYTES } from "./io/model-io";
 export type { LoadResult } from "./io/model-io";

@@ -42,7 +42,7 @@ describe("evaluate: the default model", () => {
 
   it("builds an ordered football field with each range low <= mid <= high", () => {
     const v = ok();
-    expect(v.football.map((r) => r.id)).toEqual(["dcf-gordon", "dcf-exit", "ev-ebitda", "ev-sales"]);
+    expect(v.football.map((r) => r.id)).toEqual(["dcf-gordon", "dcf-exit", "scenarios", "ev-ebitda", "ev-sales"]);
     for (const r of v.football) {
       expect(r.low).toBeLessThanOrEqual(r.high);
       if (r.mid !== null) {

@@ -79,7 +79,7 @@ export function FootballField({ rows, base, market }: { rows: FootballRow[]; bas
         ))}
       </div>
       <p className="note">
-        Value per share. Green ticks mark the base case or peer median. DCF bars cover one step either way on both axes of the sensitivity grid; peer bars run from the 25th to the 75th percentile of the included peers. None of these are confidence intervals.
+        Value per share. Green ticks mark the base case or peer median. DCF bars cover one step either way on both axes of the sensitivity grid; the scenarios bar runs from the lowest scenario to the highest; peer bars run from the 25th to the 75th percentile of the included peers. None of these are confidence intervals.
       </p>
     </Section>
   );

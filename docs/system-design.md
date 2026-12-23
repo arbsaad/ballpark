@@ -11,9 +11,9 @@ flowchart LR
   Draft -->|draft with blanks and warnings| Person((Person))
   Person -->|finished model| Validate
   subgraph engine [packages/engine, no I/O]
-    Validate[schema validation] --> Value[DCF, comps, reverse DCF, trace]
+    Validate[schema validation] --> Value[DCF, comps, scenarios, reverse DCF, trace]
   end
-  Value --> Web[Web app, in the browser]
+  Value --> Web[Web app, in the browser] --> PDF[PDF report]
   Value --> CLI[Command line]
   Value --> Excel[Excel, live formulas]
 ```
@@ -62,6 +62,22 @@ The web app is static files, and models are files the user keeps.
 - **Gain:** no user data to protect, almost nothing to run, and it can be hosted anywhere.
 - **Cost:** no sharing or history. The EDGAR import works only from the command line, because it needs a contact name for SEC and a place to cache. A web version would need a small server.
 
+### 6. A scenario is a set of changes
+
+A bull or bear case stores only the amounts it adds to the base model, each with a source.
+
+- **Instead of:** a full copy of the model for each case.
+- **Gain:** correcting a base input corrects every case, and a reader sees exactly what each case assumes. The Excel export can switch cases with one cell.
+- **Cost:** a case cannot replace the forecast year by year. That needs a second model file.
+
+### 7. The PDF is printed by the browser
+
+The page has a second layout for paper, and the export button opens the print dialog.
+
+- **Instead of:** a PDF library that draws the report again.
+- **Gain:** one set of components, selectable text, sharp charts and no added download.
+- **Cost:** one more click to save, no PDF from the command line, and page breaks that vary between browsers.
+
 ## When something fails
 
 | Failure | What happens |
@@ -71,12 +87,14 @@ The web app is static files, and models are files the user keeps.
 | A company changes its tags | The next tag in the list is tried, otherwise the field is blank. |
 | A filing contradicts itself | The figure is marked, with both amounts. |
 | An unfinished draft is valued | The validator rejects it and lists the empty fields. |
+| One scenario is impossible | It shows its own error. The base case and the other scenarios are still valued. |
 | The market price cannot be explained by one input | The reverse DCF says so. |
 
 ## How it is checked
 
 - The engine reproduces printed results from three published examples.
 - LibreOffice recalculates every formula in the exported workbooks, and the results are compared with the engine.
+- The example's scenarios are compared with a separate Python calculation.
 - The import was scored on 30 companies, 10 of them after the last change to its mapping rules.
 - Each implied value from the reverse DCF is put back into the model and must give the market price again.
 

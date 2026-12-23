@@ -8,12 +8,13 @@ type Props = {
   onSave: () => void;
   onReset: () => void;
   onExport: () => void;
+  onPdf: () => void;
   canExport: boolean;
   exporting: boolean;
 };
 
 /** Load, save and reset controls for the model file. */
-export function ModelFile({ isDefault, onLoad, onSave, onReset, onExport, canExport, exporting }: Props) {
+export function ModelFile({ isDefault, onLoad, onSave, onReset, onExport, onPdf, canExport, exporting }: Props) {
   const input = useRef<HTMLInputElement>(null);
 
   const pick = async (file: File | undefined) => {
@@ -30,6 +31,7 @@ export function ModelFile({ isDefault, onLoad, onSave, onReset, onExport, canExp
       <button type="button" className="export" onClick={onExport} disabled={!canExport || exporting}>
         {exporting ? "Preparing..." : "Export to Excel"}
       </button>
+      <button type="button" className="export" onClick={onPdf} disabled={!canExport}>Export to PDF</button>
       {isDefault ? null : <button type="button" onClick={onReset}>Reset to Colgate-Palmolive</button>}
       <ThemeToggle />
       <input
