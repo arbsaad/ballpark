@@ -59,6 +59,10 @@ export const BALANCE_RULES = {
     },
     { sum: ["LongTermDebtNoncurrent"], plus: [["LongTermDebtCurrent"], SHORT_TERM] },
     { sum: ["LongTermDebtAndCapitalLeaseObligations", "DebtCurrent"] },
+    {
+      sum: ["LongTermDebtAndCapitalLeaseObligations", "LongTermDebtAndCapitalLeaseObligationsCurrent", "NotesAndLoansPayable"],
+      review: "assumes notes and loans payable are short-term borrowings only, not part of long-term debt",
+    },
     { sum: ["LongTermDebtAndCapitalLeaseObligations"], plus: [["LongTermDebtAndCapitalLeaseObligationsCurrent"], SHORT_TERM] },
     { sum: ["LongTermDebt"], plus: [SHORT_TERM], review: "taken from the total long-term debt tag, not the balance sheet lines" },
   ],

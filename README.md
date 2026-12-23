@@ -135,7 +135,7 @@ pnpm typecheck
 pnpm test
 ```
 
-There are 222 tests: 153 for the engine, 17 for the EDGAR import, 17 for the Excel export, 15 for the command line and 20 for the interface. Most expected values come from a separate script that applies the formulas in the methodology document, and the engine also reproduces the printed results of three published worked examples (two in full, one in part; see section 8 of the methodology).
+There are 223 tests: 153 for the engine, 18 for the EDGAR import, 17 for the Excel export, 15 for the command line and 20 for the interface. Most expected values come from a separate script that applies the formulas in the methodology document, and the engine also reproduces the printed results of three published worked examples (two in full, one in part; see section 8 of the methodology).
 
 The Excel tests do something I'm fairly pleased with. Each workbook is recalculated in LibreOffice and every formula cell is compared with the engine's number, across 13 cases. They're skipped if LibreOffice isn't installed, and CI installs it.
 
