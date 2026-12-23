@@ -109,7 +109,7 @@ export function Assumptions({ model, controls, waccValue, onControls, onModel, f
             </tbody>
           </table>
         </div>
-        <p className="note">Source of the yearly figures: {a.revenueGrowth[0] ? provText(a.revenueGrowth[0]) : "n/a"}. Each edit stamps its own source and date.</p>
+        <p className="note">Source of the yearly figures: {a.revenueGrowth[0] ? provText(a.revenueGrowth[0]).replace(/\.$/, "") : "n/a"}. Each edit stamps its own source and date.</p>
         <Field label="D&A, % of revenue" prov={provText(a.daPctRevenue)}>
           <NumInput label="D&A percent of revenue" percent value={a.daPctRevenue.value} onCommit={set((d) => d.assumptions.daPctRevenue)} />
         </Field>

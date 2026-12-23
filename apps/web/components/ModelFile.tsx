@@ -27,7 +27,7 @@ export function ModelFile({ isDefault, onLoad, onSave, onReset, onExport, canExp
     <div className="filebar">
       <button type="button" onClick={() => input.current?.click()}>Load model</button>
       <button type="button" onClick={onSave}>Save model</button>
-      <button type="button" onClick={onExport} disabled={!canExport || exporting}>
+      <button type="button" className="export" onClick={onExport} disabled={!canExport || exporting}>
         {exporting ? "Preparing..." : "Export to Excel"}
       </button>
       {isDefault ? null : <button type="button" onClick={onReset}>Reset to Colgate-Palmolive</button>}

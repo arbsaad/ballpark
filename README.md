@@ -85,7 +85,7 @@ The site is written to `apps/web/out/`. Copy its contents to whatever folder you
 
 ## How it's built
 
-TypeScript in strict mode, with Zod for the model schema, Vitest for tests and pnpm workspaces. The interface is Next.js 15 and React 19. The football field is hand-drawn SVG, so there's no charting library, and the fonts are self-hosted IBM Plex. The Excel export uses [ExcelJS](https://github.com/exceljs/exceljs) and is only loaded when you click export.
+TypeScript in strict mode, with Zod for the model schema, Vitest for tests and pnpm workspaces. The interface is Next.js 15 and React 19. The football field is plain HTML and CSS, so there's no charting library, and the fonts are self-hosted IBM Plex. The Excel export uses [ExcelJS](https://github.com/exceljs/exceljs) and is only loaded when you click export.
 
 ```
 ballpark/

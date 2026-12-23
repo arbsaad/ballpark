@@ -25,60 +25,61 @@ export function FootballField({ rows, base, market }: { rows: FootballRow[]; bas
   const min = Math.floor((rawMin - step * 0.3) / step) * step;
   const max = Math.ceil((rawMax + step * 0.3) / step) * step;
 
-  const W = 960;
-  const labelW = 250;
-  const padR = 24;
-  const rowH = 52;
-  const top = 32;
-  const H = top + rows.length * rowH + 40;
-  const x = (v: number) => labelW + ((v - min) / (max - min)) * (W - labelW - padR);
+  const pct = (v: number) => ((v - min) / (max - min)) * 100;
+  const at = (v: number) => `${pct(v)}%`;
+  // Keeps a centred line label inside the plot when its value is near an edge.
+  const labelAt = (v: number) => `clamp(44px, ${at(v)}, calc(100% - 44px))`;
   const ticks: number[] = [];
   for (let t = Math.ceil(min / step) * step; t <= max + 1e-9; t += step) ticks.push(t);
+  const summary = [
+    ...rows.map((r) => `${r.label}: ${fmtPrice(r.low)} to ${fmtPrice(r.high)}`),
+    ...(base !== null ? [`DCF ${fmtPrice(base)}`] : []),
+    ...(market !== null ? [`Market ${fmtPrice(market)}`] : []),
+  ].join("; ");
 
   return (
-    <Section
-      id="football"
-      title="Football field"
-    >
-      <svg className="ff" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Football field chart of value per share by method" style={{ width: "100%", height: "auto" }}>
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={x(t)} x2={x(t)} y1={top} y2={top + rows.length * rowH} stroke="var(--hair)" />
-            <text x={x(t)} y={top + rows.length * rowH + 18} textAnchor="middle" fontSize="11" fill="var(--ink-2)">
-              {fmtPrice(t)}
-            </text>
-          </g>
+    <Section id="football" title="Football field">
+      <div className="ff" role="img" aria-label={`Value per share by method. ${summary}`}>
+        <div className="ffplot">
+          {ticks.map((t) => (
+            <div key={t} className="fftick" style={{ left: at(t) }}>
+              <span>{Number.isInteger(step) ? t.toFixed(0) : fmtPrice(t)}</span>
+            </div>
+          ))}
+          {market !== null ? (
+            <>
+              <div className="ffline market" style={{ left: at(market) }} />
+              <span className="fflabel market" style={{ left: labelAt(market) }}>Market {fmtPrice(market)}</span>
+            </>
+          ) : null}
+          {base !== null ? (
+            <>
+              <div className="ffline dcf" style={{ left: at(base) }} />
+              <span className="fflabel dcf" style={{ left: labelAt(base) }}>DCF {fmtPrice(base)}</span>
+            </>
+          ) : null}
+        </div>
+        {rows.map((r) => (
+          <div key={r.id} className="ffrow">
+            <div className="ffname">
+              <div>
+                {r.label}
+                <small>{r.detail}</small>
+              </div>
+              <span className="ffrange">{fmtPrice(r.low)} to {fmtPrice(r.high)}</span>
+            </div>
+            <div className="fftrack">
+              <div className="ffbar" style={{ left: at(r.low), width: `max(2px, ${pct(r.high) - pct(r.low)}%)` }}>
+                <span className="fflow">{fmtPrice(r.low)}</span>
+                <span className="ffhigh">{fmtPrice(r.high)}</span>
+              </div>
+              {r.mid !== null ? <div className="ffmid" style={{ left: at(r.mid) }} /> : null}
+            </div>
+          </div>
         ))}
-        {rows.map((r, i) => {
-          const y = top + i * rowH;
-          return (
-            <g key={r.id}>
-              <text x={0} y={y + 20} fontSize="13.5" fontWeight="600" fill="var(--ink)">{r.label}</text>
-              <text x={0} y={y + 37} fontSize="11" fill="var(--ink-3)">{r.detail}</text>
-              <rect x={x(r.low)} y={y + 12} width={Math.max(x(r.high) - x(r.low), 2)} height={22} fill="var(--bar)" />
-              {r.mid !== null ? <rect x={x(r.mid) - 1.5} y={y + 8} width={3} height={30} fill="var(--accent)" /> : null}
-              <text x={x(r.low) - 6} y={y + 28} textAnchor="end" fontSize="11.5" fill="var(--ink)">{fmtPrice(r.low)}</text>
-              <text x={x(r.high) + 6} y={y + 28} textAnchor="start" fontSize="11.5" fill="var(--ink)">{fmtPrice(r.high)}</text>
-            </g>
-          );
-        })}
-        {market !== null ? (
-          <g>
-            <line x1={x(market)} x2={x(market)} y1={top - 6} y2={top + rows.length * rowH} stroke="var(--ink)" strokeWidth="1.5" />
-            <text x={x(market)} y={top - 12} textAnchor={base !== null && x(base) - x(market) < 70 && x(base) >= x(market) ? "end" : "start"} fontSize="11" fontWeight="600" fill="var(--ink)">
-              Market {fmtPrice(market)}
-            </text>
-          </g>
-        ) : null}
-        {base !== null ? (
-          <g>
-            <line x1={x(base)} x2={x(base)} y1={top - 6} y2={top + rows.length * rowH} stroke="var(--accent)" strokeWidth="1.5" strokeDasharray="5 4" />
-            <text x={x(base)} y={top - 8} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--accent)">DCF {fmtPrice(base)}</text>
-          </g>
-        ) : null}
-      </svg>
+      </div>
       <p className="note">
-        Value per share. Ticks mark the median or base case; the dashed line is the headline DCF value and the solid line is the market price. DCF ranges cover one step either way on both axes of the sensitivity grid. Peer ranges are the 25th to 75th percentile of the included peers. None of these are confidence intervals.
+        Value per share. Green ticks mark the base case or peer median. DCF bars cover one step either way on both axes of the sensitivity grid; peer bars run from the 25th to the 75th percentile of the included peers. None of these are confidence intervals.
       </p>
     </Section>
   );
