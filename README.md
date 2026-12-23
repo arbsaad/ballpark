@@ -147,9 +147,9 @@ The Excel tests do something I'm fairly pleased with. Each workbook is recalcula
 - Options and RSUs are aggregate tranches. Vesting, performance conditions and convertibles aren't modelled, and neither are net operating losses or a full balance sheet.
 - The football-field ranges are sensitivity and percentile ranges, not confidence intervals.
 - Scenarios are written in the model file; the interface shows them but can't edit them. A change applies to every forecast year alike.
-- The PDF comes from the browser's print dialog, so there's no PDF command, and page breaks vary a little between browsers. It has been checked in Chrome.
+- The PDF comes from the browser's print dialog, so there's no PDF command, and page breaks vary a little between browsers. It has been checked in Chrome and in WebKit, the engine Safari uses, but not in Firefox.
 - Edits are lost on reload unless you save the model file.
-- The Excel export fixes the number of option tranches at export time and has no chart (the football field is a table). Its formulas are verified against LibreOffice, not Microsoft Excel itself.
+- The Excel export fixes the number of option tranches at export time and has no chart (the football field is a table). CI checks its formulas in LibreOffice. The same 13 cases also matched in Microsoft Excel 16.118 for Mac on 2026-12-23, but that was a manual run.
 - The published-example tests cover discounting, terminal value and the equity bridge, but not the projection module, because the sources print free cash flow directly. One of them (LIUC) uses a non-standard terminal value convention and is only checked in part.
 - The EDGAR import misses figures filed under custom tags and share counts for companies with several share classes. See [docs/edgar-import.md](docs/edgar-import.md).
 - Non-financial companies only.

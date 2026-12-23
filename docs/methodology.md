@@ -216,7 +216,7 @@ The workbook is built from the same model as the screen, with every calculation 
 
 **Verification.** `packages/excel/tests/excel.test.ts` writes each test workbook twice, once with the engine's numbers stored beside the formulas and once with formulas only. LibreOffice opens the second file, recalculates every formula and saves it, and the test compares each recalculated cell with the engine's number to within 1e-9 relative. Thirteen cases run: both terminal methods, mid-year discounting, a rate override, an unlevered beta with a size premium, no options, a March year end with a mid-year valuation date, three option tranches with a tied strike, excluded peers, a scenario under each terminal method, a scenario on top of a rate override, and a model without scenarios. Deliberately breaking a formula (a tax rate, the option candidates, the mid-year uplift in the grids) makes the test fail. The LibreOffice tests are skipped when `soffice` is not installed; CI installs it.
 
-**Limits.** The number of option tranches is fixed at export. Numbers are checked against LibreOffice, not against Microsoft Excel itself; the functions used (`SUMIFS`, `SUMPRODUCT`, `EOMONTH`, `PERCENTILE`, `IFERROR`) behave the same in both, but Excel has not been run here.
+**Limits.** The number of option tranches is fixed at export. CI checks the numbers in LibreOffice only. On 2026-12-23 the same thirteen cases were recalculated in Microsoft Excel 16.118 for Mac and every formula matched to the same tolerance; that run was manual, so a later change is not checked in Excel until someone repeats it.
 
 ## 12. Reverse DCF
 
