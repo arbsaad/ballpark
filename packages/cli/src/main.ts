@@ -1,8 +1,10 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { evaluate, readModelText, workbookFileName, type Controls, type Method, type Model } from "@ballpark/engine";
+import { draftModel, EdgarError, fetchCompany, resolveCik, type ClientOptions, type Fetch } from "@ballpark/edgar";
+import { evaluate, isoDate, readModelText, workbookFileName, type Controls, type Method, type Model } from "@ballpark/engine";
 import { buildWorkbook, workbookBytes } from "@ballpark/excel";
-import { renderReport, summary } from "./report";
+import { renderImport, renderReport, summary } from "./report";
 
 export const VERSION = "0.0.0";
 
@@ -12,18 +14,25 @@ Usage
   ballpark validate <model.json>
   ballpark value    <model.json> [--method gordon|exit] [--rate 0.09] [--json]
   ballpark export   <model.json> [--method gordon|exit] [--rate 0.09] [-o out.xlsx]
+  ballpark import   <ticker|CIK> [--date 2026-12-03] [--cache dir] [-o draft.json]
 
 Commands
   validate   Check a model file and list every problem with its field path.
   value      Print the valuation: key figures, cash flows, sensitivity, value ranges.
   export     Write an Excel workbook with live formulas.
+  import     Draft a model from a US company's SEC filings, for you to check and finish.
 
 Options
   --method   Terminal value method: gordon (perpetual growth, default) or exit.
   --rate     Discount rate as a decimal (0.09 for 9%). Default: the WACC in the model.
   --json     value only: print the main figures as JSON instead of a report.
-  -o, --out  export only: output file. Default: named after the company and date.
+  --date     import only: valuation date. Filings after it are ignored. Default: today.
+  --cache    import only: folder that keeps SEC's responses, so a run can be repeated.
+  -o, --out  export and import: output file. Default: named after the company and date.
   -h, --help, --version
+
+import needs BALLPARK_SEC_USER_AGENT set to a name and contact email, which SEC asks
+of automated tools. It is sent to SEC only.
 
 The model format is described in docs/model-format.md.
 Research tool, not investment advice.`;
@@ -33,7 +42,10 @@ export type Io = {
   err: (text: string) => void;
   readText: (path: string) => Promise<string>;
   writeBytes: (path: string, bytes: Uint8Array) => Promise<void>;
+  makeDir: (path: string) => Promise<void>;
   today: () => string;
+  fetch: Fetch;
+  env: (name: string) => string | undefined;
 };
 
 export const nodeIo: Io = {
@@ -41,10 +53,13 @@ export const nodeIo: Io = {
   err: (t) => process.stderr.write(`${t}\n`),
   readText: (p) => readFile(p, "utf8"),
   writeBytes: (p, b) => writeFile(p, b),
+  makeDir: async (p) => void (await mkdir(p, { recursive: true })),
   today: () => new Date().toISOString().slice(0, 10),
+  fetch: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(60_000) }),
+  env: (name) => process.env[name],
 };
 
-type Parsed = { command: string; file: string; controls: Controls; json: boolean; out: string | null };
+type Parsed = { command: string; file: string; controls: Controls; json: boolean; out: string | null; date: string | null; cache: string | null };
 
 function parse(argv: string[]): Parsed | { error: string } | "help" | "version" {
   let values;
@@ -58,6 +73,8 @@ function parse(argv: string[]): Parsed | { error: string } | "help" | "version" 
         rate: { type: "string" },
         json: { type: "boolean", default: false },
         out: { type: "string", short: "o" },
+        date: { type: "string" },
+        cache: { type: "string" },
         help: { type: "boolean", short: "h", default: false },
         version: { type: "boolean", default: false },
       },
@@ -69,8 +86,8 @@ function parse(argv: string[]): Parsed | { error: string } | "help" | "version" 
   if (values.version) return "version";
   const [command, file, ...extra] = positionals;
   if (!command) return "help";
-  if (!["validate", "value", "export"].includes(command)) return { error: `Unknown command "${command}". Use validate, value or export.` };
-  if (!file) return { error: `The ${command} command needs a model file.` };
+  if (!["validate", "value", "export", "import"].includes(command)) return { error: `Unknown command "${command}". Use validate, value, export or import.` };
+  if (!file) return { error: `The ${command} command needs a ${command === "import" ? "ticker or CIK" : "model file"}.` };
   if (extra.length > 0) return { error: `Unexpected extra argument "${extra[0]}".` };
 
   const methodText = values.method ?? "gordon";
@@ -84,8 +101,54 @@ function parse(argv: string[]): Parsed | { error: string } | "help" | "version" 
     rateOverride = r;
   }
   if (values.json && command !== "value") return { error: "--json only applies to the value command." };
-  if (values.out !== undefined && command !== "export") return { error: "--out only applies to the export command." };
-  return { command, file, controls: { method: methodText as Method, rateOverride }, json: values.json ?? false, out: values.out ?? null };
+  if (values.out !== undefined && command !== "export" && command !== "import") return { error: "--out only applies to the export and import commands." };
+  if ((values.date !== undefined || values.cache !== undefined) && command !== "import") return { error: "--date and --cache only apply to the import command." };
+  if ((values.method !== undefined || values.rate !== undefined) && command === "import") return { error: "--method and --rate do not apply to the import command." };
+  if (values.date !== undefined && !isoDate.safeParse(values.date).success) return { error: `--date must be a real date as YYYY-MM-DD, not "${values.date}".` };
+  return { command, file, controls: { method: methodText as Method, rateOverride }, json: values.json ?? false, out: values.out ?? null, date: values.date ?? null, cache: values.cache ?? null };
+}
+
+async function runImport(p: Parsed, io: Io): Promise<number> {
+  const userAgent = io.env("BALLPARK_SEC_USER_AGENT")?.trim();
+  if (!userAgent) {
+    io.err('ballpark: set BALLPARK_SEC_USER_AGENT to a name and contact email first, for example "Jane Doe jane@example.com". SEC asks this of automated tools.');
+    return 1;
+  }
+  const { cache } = p;
+  const file = (name: string) => join(cache as string, `${name}.json`);
+  const options: ClientOptions = {
+    fetch: io.fetch,
+    userAgent,
+    ...(cache
+      ? {
+          load: async (name) => {
+            try {
+              return JSON.parse(await io.readText(file(name)));
+            } catch {
+              return undefined;
+            }
+          },
+          store: (name, body) => io.writeBytes(file(name), new TextEncoder().encode(JSON.stringify(body))),
+        }
+      : {}),
+  };
+  const date = p.date ?? io.today();
+  try {
+    if (cache) await io.makeDir(cache);
+    const { facts, submissions } = await fetchCompany(await resolveCik(p.file, options), options);
+    const result = draftModel(facts, submissions, date);
+    if (!result.ok) {
+      io.err(`Cannot import ${p.file}: ${result.message}`);
+      return 1;
+    }
+    const target = p.out ?? `${(result.draft.ticker ?? p.file).toLowerCase()}-${date}-draft.json`;
+    await io.writeBytes(target, new TextEncoder().encode(`${JSON.stringify(result.draft.model, null, 2)}\n`));
+    io.out(renderImport(result.draft, target));
+    return 0;
+  } catch (e) {
+    io.err(`ballpark: ${e instanceof EdgarError ? e.message : `could not save the import: ${e instanceof Error ? e.message : String(e)}`}`);
+    return 1;
+  }
 }
 
 /** Runs the tool and returns the process exit code: 0 on success, 1 on any problem with the input. */
@@ -104,6 +167,8 @@ export async function run(argv: string[], io: Io = nodeIo): Promise<number> {
     io.err('Run "ballpark --help" for usage.');
     return 1;
   }
+
+  if (p.command === "import") return runImport(p, io);
 
   let text: string;
   try {

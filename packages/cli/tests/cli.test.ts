@@ -20,6 +20,11 @@ function harness(files: Record<string, string> = { "m.json": sampleText }) {
     },
     writeBytes: async (p, b) => void written.set(p, b),
     today: () => "2026-12-04",
+    makeDir: async () => {},
+    fetch: async () => {
+      throw new Error("no network in tests");
+    },
+    env: () => undefined,
   };
   return { io, out, err, written };
 }

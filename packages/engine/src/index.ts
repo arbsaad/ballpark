@@ -48,6 +48,9 @@ export type { SensitivityCell, SensitivityGrid } from "./sensitivity/sensitivity
 export { evaluate, buildGrid, perShareFor } from "./valuation/valuation";
 export type { Controls, Evaluation, FootballRow, Grid, GridCell, Method } from "./valuation/valuation";
 
+export { impliedByPrice } from "./reverse/reverse";
+export type { Implied, Lever } from "./reverse/reverse";
+
 export { readModelText, writeModelText, modelFileName, workbookFileName, MAX_MODEL_BYTES } from "./io/model-io";
 export type { LoadResult } from "./io/model-io";
 

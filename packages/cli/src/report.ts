@@ -1,4 +1,5 @@
-import type { Evaluation, Method, Model } from "@ballpark/engine";
+import type { Draft } from "@ballpark/edgar";
+import { impliedByPrice, type Evaluation, type Lever, type Method, type Model } from "@ballpark/engine";
 
 const nf = (digits: number) => new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const N0 = nf(0);
@@ -42,6 +43,15 @@ export function renderReport(model: Model, ev: Evaluation, method: Method): stri
   ];
   for (const [k, v] of keys) lines.push(`${k.padEnd(28)}${v}`);
   lines.push("");
+
+  if (ev.market) {
+    lines.push(`What the market price of ${price(ev.market.price)} implies (one change at a time)`);
+    for (const [lever, label] of LEVERS) {
+      const r = impliedByPrice(model, ev.market.price, method, ev.rate, lever);
+      lines.push(`${label.padEnd(28)}${r.ok ? `${pct(r.value.implied, 2)}  against ${pct(r.value.base, 2)} in the model` : r.error.message}`);
+    }
+    lines.push("");
+  }
 
   lines.push(`Projected cash flows (${unit})`);
   const yrs = ev.dcf.years;
@@ -89,6 +99,22 @@ export function renderReport(model: Model, ev: Evaluation, method: Method): stri
   return lines.join("\n");
 }
 
+const LEVERS: [Lever, string][] = [
+  ["growth", "Average revenue growth"],
+  ["margin", "Average EBIT margin"],
+  ["rate", "Discount rate"],
+];
+
+/** What an import filled in, what needs checking and what is still blank. */
+export function renderImport(draft: Draft, target: string): string {
+  const by = (s: string) => draft.fields.filter((f) => f.status === s);
+  const lines = [`Wrote ${target}, a draft for ${draft.name}.`, `${by("mapped").length} figures filled, ${by("review").length} to check, ${by("missing").length} not found.`];
+  for (const f of by("review")) lines.push(`  check    ${f.path}: ${f.reasons.join("; ")}`, `           ${f.url}`);
+  for (const f of by("missing")) lines.push(`  missing  ${f.path}: ${f.reasons.join("; ")}`);
+  lines.push(`Yours to fill: ${draft.toFill.join(", ")}.`, `Then run: ballpark validate ${target}`);
+  return lines.join("\n");
+}
+
 /** The figures a script is most likely to want, as plain JSON. */
 export function summary(model: Model, ev: Evaluation, method: Method) {
   return {
@@ -108,6 +134,14 @@ export function summary(model: Model, ev: Evaluation, method: Method) {
     impliedPerpetualGrowth: ev.terminal.impliedGrowth ?? null,
     marketPrice: ev.market?.price ?? null,
     dcfVersusMarket: ev.market?.gapToPrice ?? null,
+    impliedByMarketPrice: ev.market
+      ? Object.fromEntries(
+          LEVERS.map(([lever]) => {
+            const r = impliedByPrice(model, ev.market!.price, method, ev.rate, lever);
+            return [lever, r.ok ? r.value.implied : null];
+          }),
+        )
+      : null,
     football: ev.football.map((f) => ({ id: f.id, label: f.label, low: f.low, mid: f.mid, high: f.high })),
   };
 }

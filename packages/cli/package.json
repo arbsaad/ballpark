@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ballpark/edgar": "workspace:*",
     "@ballpark/engine": "workspace:*",
     "@ballpark/excel": "workspace:*"
   },
