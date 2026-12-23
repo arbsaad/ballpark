@@ -106,7 +106,7 @@ export function Projections({ ev, model }: { ev: Evaluation; model: Model }) {
                 <td key={y.year}>{y.discountFactor.toFixed(4)}</td>
               ))}
             </tr>
-            <tr className="total">
+            <tr className="total final">
               <td>Present value</td>
               {yrs.map((y) => (
                 <td key={y.year}>{fmtNumber(y.presentValue)}</td>
@@ -144,7 +144,7 @@ export function TerminalValue({ ev, controls }: { ev: Evaluation; controls: Cont
               {cols.map((c) => (
                 <th key={c.key}>
                   {c.title}
-                  {c.selected ? " (selected)" : ""}
+                  {c.selected ? <span className="accent"> (in use)</span> : ""}
                 </th>
               ))}
             </tr>
@@ -244,7 +244,7 @@ export function Bridge({ ev, model }: { ev: Evaluation; model: Model }) {
               <td>Diluted shares</td>
               <td>{sh ? fmtNumber(sh.dilutedShares, 2) : "—"}</td>
             </tr>
-            <tr className="total">
+            <tr className="total final">
               <td>Value per share</td>
               <td>{fmtPrice(ev.perShare)}</td>
             </tr>

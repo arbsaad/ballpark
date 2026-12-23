@@ -28,6 +28,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - SEC EDGAR import (`packages/edgar`, `ballpark import`): drafts a model from a US company's filings as of a date, with a source on every figure, and marks or leaves blank what is uncertain. Scored on 30 companies in `docs/accuracy.md`.
 - Reverse DCF: the growth, margin or discount rate implied by the market price, in the interface, the text report and `--json`.
 - `docs/system-design.md`, `docs/edgar-import.md` and `docs/accuracy.md`.
+- New web layout: the football field sits beside the headline value, key figures and assumptions stay in view while scrolling, and the chart is readable on a phone.
 
 ### Changed
 - The interface opens on a real company, Colgate-Palmolive (valuation date 2026-12-03), with a source and date on every input; the fictional sample is removed. The example file is now `examples/colgate-palmolive.json`.

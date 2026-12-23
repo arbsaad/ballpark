@@ -113,7 +113,9 @@ export default function Page() {
         ev={result.ok ? result.value : null}
         loadedName={loadedName}
         actions={<ModelFile isDefault={isDefault} onLoad={loadFile} onSave={saveFile} onReset={resetToDefault} onExport={() => void exportExcel()} canExport={result.ok} exporting={exporting} />}
-      />
+      >
+        {result.ok ? <FootballField rows={result.value.football} base={result.value.perShare} market={result.value.market?.price ?? null} /> : null}
+      </Masthead>
       {loadProblems.length > 0 ? (
         <div className="wrap">
           <div className="err" role="alert">
@@ -136,23 +138,19 @@ export default function Page() {
           {rejected ? <p className="err" role="alert">That entry was rejected: {rejected}</p> : null}
           {result.ok ? (
             <>
-              {result.value.waccResult ? (
-                <p className="note" style={{ marginTop: 0 }}>
-                  WACC {(result.value.waccResult.wacc * 100).toFixed(2)}% from cost of equity {(result.value.waccResult.costOfEquity * 100).toFixed(2)}% (beta {result.value.waccResult.leveredBeta.toFixed(2)}) and after-tax cost of debt {(result.value.waccResult.afterTaxCostOfDebt * 100).toFixed(2)}% at {(result.value.waccResult.debtWeight * 100).toFixed(0)}% debt.
-                </p>
-              ) : null}
               <Projections ev={result.value} model={model} />
-              <TerminalValue ev={result.value} controls={controls} />
-              <Bridge ev={result.value} model={model} />
-              <ImpliedByMarket ev={result.value} controls={controls} model={model} />
+              <div className="pair">
+                <TerminalValue ev={result.value} controls={controls} />
+                <Bridge ev={result.value} model={model} />
+                <ImpliedByMarket ev={result.value} controls={controls} model={model} />
+              </div>
               <Sensitivity ev={result.value} controls={controls} />
               <Comps ev={result.value} model={model} onToggleExcluded={toggleExcluded} />
-              <FootballField rows={result.value.football} base={result.value.perShare} market={result.value.market?.price ?? null} />
               <Trace lines={result.value.trace} />
             </>
           ) : (
             <p className="warn" role="alert">
-              This valuation cannot be computed: {result.message} ({result.code}). Adjust the assumptions on the left.
+              This valuation cannot be computed: {result.message} ({result.code}). Adjust the assumptions.
             </p>
           )}
           <footer className="foot">
