@@ -20,6 +20,11 @@ function harness(files: Record<string, string> = { "m.json": sampleText }) {
     },
     writeBytes: async (p, b) => void written.set(p, b),
     today: () => "2026-12-04",
+    makeDir: async () => {},
+    fetch: async () => {
+      throw new Error("no network in tests");
+    },
+    env: () => undefined,
   };
   return { io, out, err, written };
 }
@@ -124,5 +129,37 @@ describe("cli", () => {
     const h = harness();
     await run(["export", "m.json"], h.io);
     expect([...h.written.keys()][0]).toMatch(/\.xlsx$/);
+  });
+
+  it("prints what the market price implies, as text and JSON", async () => {
+    const h = harness();
+    await run(["value", "m.json"], h.io);
+    expect(h.out.join("\n")).toMatch(/Average revenue growth +\d+\.\d+% {2}against 3\.50% in the model/);
+    const j = harness();
+    await run(["value", "m.json", "--json"], j.io);
+    expect(JSON.parse(j.out.join("\n")).impliedByMarketPrice.rate).toBeCloseTo(0.0693, 3);
+  });
+
+  it("import writes a draft that does not validate until it is finished", async () => {
+    const annual = { start: "2025-01-01", end: "2025-12-31", val: 1e9, accn: "1-26-1", form: "10-K", filed: "2026-02-20" };
+    const responses: Record<string, unknown> = {
+      submissions: { name: "Test Co", tickers: ["TST"], sic: "3500" },
+      companyfacts: { cik: 1, facts: { "us-gaap": { NetIncomeLoss: { units: { USD: [annual] } }, Revenues: { units: { USD: [annual] } } } } },
+    };
+    const h = harness();
+    h.io.env = () => "Test test@example.com";
+    h.io.fetch = async (url) => ({ ok: true, status: 200, json: async () => responses[url.includes("companyfacts") ? "companyfacts" : "submissions"] });
+    expect(await run(["import", "1"], h.io)).toBe(0);
+    const text = new TextDecoder().decode(h.written.get("tst-2026-12-04-draft.json"));
+    expect(JSON.parse(text).historicals[0].revenue.value).toBe(1000);
+    expect(h.out.join("\n")).toContain("missing  historicals.2025.capex");
+    expect(await run(["validate", "d.json"], harness({ "d.json": text }).io)).toBe(1);
+  });
+
+  it("import needs a contact for SEC and rejects a bad date", async () => {
+    const h = harness();
+    expect(await run(["import", "1"], h.io)).toBe(1);
+    expect(h.err[0]).toContain("BALLPARK_SEC_USER_AGENT");
+    expect(await run(["import", "1", "--date", "2026-02-30"], harness().io)).toBe(1);
   });
 });

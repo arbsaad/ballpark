@@ -14,7 +14,9 @@ export type EngineErrorCode =
   | "NON_POSITIVE_EQUITY_VALUE"
   | "NON_POSITIVE_DENOMINATOR"
   | "NO_VALID_MULTIPLES"
-  | "INVALID_AXIS";
+  | "INVALID_AXIS"
+  | "NO_IMPLIED_VALUE"
+  | "AMBIGUOUS_IMPLIED_VALUE";
 
 export type EngineError = { code: EngineErrorCode; message: string };
 

@@ -1,6 +1,6 @@
 # Architecture
 
-Status: design document. `schema/`, `projections/`, `discounting/`, `terminal/`, `wacc/`, `bridge/`, `comps/`, `sensitivity/`, `trace/`, `errors/` and `dcf.ts` are implemented.
+Status: design document. `schema/`, `projections/`, `discounting/`, `terminal/`, `wacc/`, `bridge/`, `comps/`, `sensitivity/`, `trace/`, `errors/`, `reverse/` and `dcf.ts` are implemented. For the main decisions and their costs, see [system-design.md](system-design.md).
 
 ## Principles
 
@@ -22,6 +22,7 @@ packages/engine/src/
   comps/         multiples and summary statistics                (implemented)
   sensitivity/   WACC x terminal growth or exit multiple grid    (implemented)
   trace/         line-item trace                                 (implemented)
+  reverse/       input implied by the market price              (implemented)
   errors/        typed error results                             (implemented)
   dcf.ts         computeDcf: ties the modules together           (implemented)
 ```
@@ -31,6 +32,10 @@ packages/engine/src/
 `apps/web` is a Next.js app that imports the engine as a workspace package and runs it in the browser. It holds the model in React state. `valuation/` in the engine turns a model and the user's controls into one evaluation (headline figures, sensitivity grids, comps, football-field rows, trace) by calling the engine; components only render it. `lib/edit.ts` applies each edit to a copy of the model and validates it against the schema, so an invalid entry never reaches the engine and the previous valid model is kept. There is no server code, no storage and no network call.
 
 `io/model-io.ts` in the engine reads and writes model files: it parses the text, validates it with the engine's schema and returns either a model or a short list of problems, so a bad file never replaces the model on screen. `packages/excel` builds the Excel workbook. The web app loads it only when the user clicks export, because the spreadsheet library is large. `build.ts` writes each calculation as a formula that mirrors the engine and stores the engine's number as the cached result; `packages/excel/tests/excel.test.ts` then has LibreOffice recalculate every formula from scratch and compares the answers with the engine (see section 11 of the methodology).
+
+## EDGAR import
+
+`packages/edgar` drafts a model from SEC filings. `client.ts` does the fetching and `draft.ts` is a pure function, so the engine still has no I/O. Only the command line uses it. See [edgar-import.md](edgar-import.md).
 
 ## Persistence
 

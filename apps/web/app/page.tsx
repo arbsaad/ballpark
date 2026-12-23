@@ -9,7 +9,7 @@ import { Masthead } from "../components/Masthead";
 import { ModelFile } from "../components/ModelFile";
 import { Sensitivity } from "../components/Sensitivity";
 import { Trace } from "../components/Trace";
-import { Bridge, Projections, TerminalValue } from "../components/ValuationSections";
+import { Bridge, ImpliedByMarket, Projections, TerminalValue } from "../components/ValuationSections";
 import { edit } from "../lib/edit";
 import { loadDefault } from "../lib/default-model";
 import { evaluate, modelFileName, readModelText, workbookFileName, writeModelText, type Controls } from "@ballpark/engine";
@@ -144,6 +144,7 @@ export default function Page() {
               <Projections ev={result.value} model={model} />
               <TerminalValue ev={result.value} controls={controls} />
               <Bridge ev={result.value} model={model} />
+              <ImpliedByMarket ev={result.value} controls={controls} model={model} />
               <Sensitivity ev={result.value} controls={controls} />
               <Comps ev={result.value} model={model} onToggleExcluded={toggleExcluded} />
               <FootballField rows={result.value.football} base={result.value.perShare} market={result.value.market?.price ?? null} />

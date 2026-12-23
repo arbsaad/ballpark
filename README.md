@@ -20,9 +20,13 @@ Most valuation spreadsheets I've seen mix inputs, logic and outputs in the same 
 - Builds WACC from CAPM, relevering an industry beta with the Hamada formula, or lets you override the discount rate.
 - Bridges enterprise value to a price per share, with options and RSUs handled by the treasury stock method, solved exactly rather than by iteration.
 - Values the company on peer multiples (EV/EBITDA, EV/Sales, P/E) and lets you untick peers to see what changes.
+- Works backwards from the market price to the growth, margin or discount rate it implies.
+- Drafts a model from a US company's SEC filings, with a source on every figure and a warning on the doubtful ones.
 - Shows sensitivity grids and the football field.
 - Saves and loads a model as JSON, and exports to Excel with live formulas.
 - Runs from the command line without a browser.
+
+For how it fits together and why, read [docs/system-design.md](docs/system-design.md). The import's results on companies it had never seen, failures included, are in [docs/accuracy.md](docs/accuracy.md).
 
 The web interface runs entirely in the browser. Nothing is sent anywhere and nothing is stored.
 
@@ -58,7 +62,16 @@ The build is a single file, `dist/ballpark.mjs`, which runs anywhere with Node a
 
 ### Valuing your own company
 
-Copy `examples/colgate-palmolive.json`, replace the numbers and sources, and load it with **Load model** (or pass it to the command line). Every number needs a source and a date, and a file that's missing either is rejected with the exact field path. The format is described in [docs/model-format.md](docs/model-format.md).
+For a US company, start from its SEC filings:
+
+```bash
+export BALLPARK_SEC_USER_AGENT="Your Name you@example.com"   # SEC asks for a contact
+ballpark import KO -o ko.json
+```
+
+It fills in the history and balance sheet, and lists what to check and what is left for you. In testing, 9% of its figures differed from a commercial database with no warning, so check it against the 10-K.
+
+To start from an example instead, copy `examples/colgate-palmolive.json`, replace the numbers and sources, and load it with **Load model** (or pass it to the command line). Every number needs a source and a date, and a file that's missing either is rejected with the exact field path. The format is described in [docs/model-format.md](docs/model-format.md).
 
 ### Hosting it as static files
 
@@ -78,9 +91,10 @@ TypeScript in strict mode, with Zod for the model schema, Vitest for tests and p
 ballpark/
 ├── packages/engine/    calculation engine, valuation pipeline, model file reader and writer
 ├── packages/excel/     Excel workbook builder
+├── packages/edgar/     SEC EDGAR import
 ├── packages/cli/       command-line tool, bundled to a single file
 ├── apps/web/           Next.js interface
-├── docs/               architecture, methodology, user guide, model format
+├── docs/               system design, import accuracy, architecture, methodology, user guide, model format
 ├── examples/           colgate-palmolive.json, the model the interface opens on
 └── screenshots/
 ```
@@ -94,7 +108,7 @@ pnpm typecheck
 pnpm test
 ```
 
-There are 174 tests: 131 for the engine, 12 for the Excel export, 11 for the command line and 20 for the interface. Most expected values come from a separate script that applies the formulas in the methodology document, and the engine also reproduces the printed results of three published worked examples (two in full, one in part; see section 8 of the methodology).
+There are 203 tests: 140 for the engine, 17 for the EDGAR import, 12 for the Excel export, 14 for the command line and 20 for the interface. Most expected values come from a separate script that applies the formulas in the methodology document, and the engine also reproduces the printed results of three published worked examples (two in full, one in part; see section 8 of the methodology).
 
 The Excel tests do something I'm fairly pleased with. Each workbook is recalculated in LibreOffice and every formula cell is compared with the engine's number, across nine scenarios. They're skipped if LibreOffice isn't installed, and CI installs it.
 
@@ -108,11 +122,12 @@ The Excel tests do something I'm fairly pleased with. Each workbook is recalcula
 - Edits are lost on reload unless you save the model file.
 - The Excel export fixes the number of option tranches at export time and has no chart (the football field is a table). Its formulas are verified against LibreOffice, not Microsoft Excel itself.
 - The published-example tests cover discounting, terminal value and the equity bridge, but not the projection module, because the sources print free cash flow directly. One of them (LIUC) uses a non-standard terminal value convention and is only checked in part.
+- The EDGAR import misses figures filed under custom tags and share counts for companies with several share classes. See [docs/edgar-import.md](docs/edgar-import.md).
 - Non-financial companies only.
 
 ## Roadmap
 
-Not built yet: scenarios (base, bull, bear), SEC EDGAR import, a PDF memo and a hosted demo.
+Not built yet: scenarios (base, bull, bear), a PDF memo and a hosted demo.
 
 ## Data sources
 

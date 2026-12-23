@@ -44,13 +44,18 @@ Limits of the file: the number of option tranches is fixed when you export, ther
 
 ## Command line
 
-Everything above except editing is also available from a terminal, using the same model file. Run `pnpm build:cli`, then `node packages/cli/dist/ballpark.mjs`:
+Everything above except editing is available from a terminal, using the same model file. Run `pnpm build:cli`, then `node packages/cli/dist/ballpark.mjs`:
 
 - `validate model.json` checks the file and lists every problem with its field path.
 - `value model.json` prints the key figures, projected cash flows, the per-share sensitivity grid and the value range by method. Add `--method exit` or `--rate 0.09` to change the terminal value method or discount rate, or `--json` for the main figures as JSON.
+- `import KO -o draft.json` drafts a model from a US company's SEC filings. It lists what it filled, what to check and what is missing. Fill in the rest, then run `validate`. Set `BALLPARK_SEC_USER_AGENT` to a name and contact email first, which SEC asks for. Add `--date` for an earlier valuation date, or `--cache folder` to keep SEC's responses. A CIK number works in place of the ticker.
 - `export model.json -o out.xlsx` writes the same Excel workbook as the button in the interface.
 
 The command exits with 1 if the file is invalid or the model cannot be valued (for example terminal growth at or above the discount rate), and prints the reason.
+
+## What the market price implies
+
+When the model has a market price, a table shows the average growth, average margin or discount rate that would make the DCF equal to it. Each row changes one input and leaves the rest alone. The command line prints the same table.
 
 ## Limits
 

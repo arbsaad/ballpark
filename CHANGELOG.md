@@ -25,6 +25,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `.nvmrc` and a LibreOffice step in CI.
 - Optional `marketPrice` in the model: shown in the header, key figures, football field and command-line report, with the gap between DCF value per share and the market.
 - Command-line tool (`packages/cli`): `validate`, `value` (text report or `--json`) and `export`, bundled to a single file that runs with Node alone. CI builds it and runs it on the example model.
+- SEC EDGAR import (`packages/edgar`, `ballpark import`): drafts a model from a US company's filings as of a date, with a source on every figure, and marks or leaves blank what is uncertain. Scored on 30 companies in `docs/accuracy.md`.
+- Reverse DCF: the growth, margin or discount rate implied by the market price, in the interface, the text report and `--json`.
+- `docs/system-design.md`, `docs/edgar-import.md` and `docs/accuracy.md`.
 
 ### Changed
 - The interface opens on a real company, Colgate-Palmolive (valuation date 2026-12-03), with a source and date on every input; the fictional sample is removed. The example file is now `examples/colgate-palmolive.json`.
