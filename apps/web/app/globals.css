@@ -110,8 +110,8 @@ h1 { margin: 0; font: 500 32px/40px var(--sans); letter-spacing: -.01em; text-wr
 
 /* Assumptions beside the statements */
 .layout { display: grid; grid-template-columns: 304px minmax(0, 1fr); gap: 56px; }
-.side { position: sticky; top: 64px; align-self: start; max-height: calc(100vh - 64px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--hair-2) transparent; padding: 32px 12px 32px 0; }
-.main { padding: 32px 0 64px; min-width: 0; }
+.side { grid-area: 1 / 1; position: sticky; top: 64px; align-self: start; max-height: calc(100vh - 64px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--hair-2) transparent; padding: 32px 12px 32px 0; }
+.main { grid-area: 1 / 2; padding: 32px 0 64px; min-width: 0; }
 .main section { margin-bottom: 56px; }
 /* A rejected entry can come from the panel while the page is scrolled down. */
 .main > .err { position: sticky; top: 64px; z-index: 10; margin: 0 0 16px; padding: 8px 0; background: var(--bg); }
@@ -188,7 +188,8 @@ td.formula { color: var(--ink-2); min-width: 200px; max-width: 420px; white-spac
   .main > .err { top: 0; }
   .keygrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; height: auto; padding-top: 16px; padding-bottom: 16px; }
   .layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .side { order: 2; position: static; max-height: none; padding: 0 0 48px; }
+  .side, .main { grid-area: auto; }
+  .side { position: static; max-height: none; padding: 0 0 48px; }
   .main { padding-bottom: 0; }
 }
 @media (max-width: 620px) {
@@ -215,7 +216,7 @@ td.formula { color: var(--ink-2); min-width: 200px; max-width: 420px; white-spac
   .filebar, #audit, .main > .err { display: none; }
   .wrap { padding-left: 0; padding-right: 0; }
   .headrow { min-height: 0; padding: 0 0 8px; }
-  .hero { gap: 24px; padding-top: 24px; padding-bottom: 24px; }
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 24px; padding-bottom: 24px; }
   .headline { margin-top: 16px; }
   .keybar, .side { position: static; max-height: none; overflow: visible; }
   .keygrid { grid-template-columns: repeat(6, auto); gap: 12px; padding-top: 12px; padding-bottom: 12px; break-inside: avoid; }
@@ -223,16 +224,19 @@ td.formula { color: var(--ink-2); min-width: 200px; max-width: 420px; white-spac
   .keygrid dd { font-size: 13px; }
   .ff { margin-right: 32px; }
   .ffrow { height: 52px; }
-  .layout { display: flex; flex-direction: column; }
+  .layout, .pair { display: block; }
   .main { padding-top: 24px; }
   .main section { margin-bottom: 32px; }
-  .side { order: 2; break-before: page; padding: 0; }
+  #peers { break-before: page; }
+  .side { break-before: page; padding: 0; }
   .tablewrap { overflow: visible; }
   table { font-size: 10px; line-height: 14px; }
   th, td { padding: 3px 0 3px 8px; }
   thead th { font-size: 9px; line-height: 12px; }
   h2, h3, .gt { break-after: avoid; }
-  tr, .field, .ff, .warn, .main section:not(#peers) { break-inside: avoid; }
+  tr, .tablewrap, .field, .ff, .warn, .main section:not(#peers) { break-inside: avoid; }
+  /* Safari prints the translucent screen tint as solid colour. */
+  tbody td.hl { background: #dbe8e6; box-shadow: none; }
   input[type="text"] { border: 0; background: none; padding: 0; height: auto; }
   .seg { border: 0; padding: 0; }
   .seg button[aria-pressed="false"] { display: none; }

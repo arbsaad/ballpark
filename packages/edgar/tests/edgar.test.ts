@@ -87,6 +87,13 @@ describe("draftModel", () => {
     expect(field("bridge.debt")).toMatchObject({ value: 527, status: "review" });
   });
 
+  it("counts short-term notes filed beside long-term debt, once, and flags them", () => {
+    const { LongTermDebtNoncurrent: _, LongTermDebtCurrent: __, ...t } = base();
+    const d = (val: number) => [at(E25, val, "2026-02-20")];
+    const debt = { LongTermDebtAndCapitalLeaseObligations: d(500), LongTermDebtAndCapitalLeaseObligationsCurrent: d(25), NotesAndLoansPayable: d(40), CommercialPaper: d(30) };
+    expect(ok({ ...t, ...debt }).field("bridge.debt")).toMatchObject({ value: 565, status: "review" });
+  });
+
   it("flags debt when the current portion cannot be found", () => {
     const t = base();
     delete t.LongTermDebtCurrent;

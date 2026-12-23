@@ -34,6 +34,7 @@ Error rates fell as filers gained experience [4], so these percentages describe 
 - Colgate's notes payable already include the current portion of its long-term debt. Adding both tags counts it twice.
 - Flowserve leaves a zero in `Revenues` and reports sales under another tag.
 - Caterpillar reports net income under a tag most companies do not use.
+- Coca-Cola's short-term borrowings are under `NotesAndLoansPayable`. The commercial paper tag holds only part of them, and its latest filing leaves that tag out.
 - McDonald's files two depreciation totals that differ by a factor of almost five.
 
 ## Limits
@@ -41,7 +42,8 @@ Error rates fell as filers gained experience [4], so these percentages describe 
 - SEC's data leaves out figures split by share class, so companies with several classes get no share count.
 - Amounts filed only under a company's own custom tag are not found. Verizon's capital spending is one.
 - Options, RSUs and peers are not imported.
-- SEC asks automated tools to name a contact, so the command needs `BALLPARK_SEC_USER_AGENT`. It has been run against SEC by CIK. The ticker lookup uses a different SEC address and has only been tested with a simulated response.
+- SEC asks automated tools to name a contact, so the command needs `BALLPARK_SEC_USER_AGENT`. On 2026-12-23 it was run by ticker against the live site: KO, MSFT and CL imported, BRK-B was refused as an insurer, and a made-up ticker was reported as unknown.
+- Coca-Cola's investments are filed under tags the rules do not read, so the import reports them as not found.
 
 How often it is right: [accuracy.md](accuracy.md).
 

@@ -57,6 +57,8 @@ The database is not always right either. For Globus Medical it reports long-term
 
 One check was added because of these results: debt lines that add up to less than the filing's own total are now marked, as well as those that add up to more. It adds a warning and changes no figure. The table is from before it.
 
+A rule for short-term notes was added on 2026-12-23, after a live import left them out of Coca-Cola's debt. It can change debt for a company that files the same three tags. The companies above were not scored again.
+
 ## What this does not show
 
 - Agreement with a database is not proof of correctness. The figures were not checked by hand against the printed 10-Ks.

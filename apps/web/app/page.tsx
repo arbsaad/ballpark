@@ -136,14 +136,6 @@ export default function Page() {
       ) : null}
       {result.ok ? <KeyFigures ev={result.value} controls={controls} model={model} /> : null}
       <div className="wrap layout">
-        <Assumptions
-          model={model}
-          controls={controls}
-          waccValue={waccValue}
-          onControls={setControls}
-          onModel={apply}
-          firstYear={firstYear}
-        />
         <main className="main">
           {rejected ? <p className="err" role="alert">That entry was rejected: {rejected}</p> : null}
           {result.ok ? (
@@ -170,6 +162,14 @@ export default function Page() {
             </p>
           </footer>
         </main>
+        <Assumptions
+          model={model}
+          controls={controls}
+          waccValue={waccValue}
+          onControls={setControls}
+          onModel={apply}
+          firstYear={firstYear}
+        />
       </div>
     </>
   );
