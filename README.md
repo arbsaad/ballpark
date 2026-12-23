@@ -1,8 +1,8 @@
 # Ballpark
 
-Ballpark values a company two ways, with a discounted cash flow (DCF) and with multiples from comparable companies, and puts both on one chart. I built it because a valuation is a range, not a single number, and most spreadsheets hide that. The football field is the main output, hence the name.
+Ballpark values a company two ways, with a discounted cash flow (DCF) and with multiples from comparable companies, and puts both on one chart. I built it because a valuation is a range, not a single number, and most spreadsheets hide that. The main output is a football field, the bar chart that lines up the range from each method, hence the name.
 
-It opens on Colgate-Palmolive (NYSE: CL), valued on 3 December 2026. On that day the base DCF gives $77.00 a share against a market price of $98.46. The gap is a result of the assumptions I chose, and you can change every one of them and watch it move.
+It opens on Colgate-Palmolive (NYSE: CL), valued on 3 December 2026. On that day the base DCF gives $77.00 a share against a market price of $98.46. That gap comes from the assumptions I chose. You can change every one of them and watch it move.
 
 It's a research tool, not investment advice. There's a [live preview](https://ballpark.saad.services).
 
@@ -12,7 +12,7 @@ More screenshots: [light theme](screenshots/overview-light.png), [full page](scr
 
 ## How it's designed
 
-Most valuation spreadsheets I've seen mix inputs, logic and outputs in the same cells, and nobody can tell where a number came from. Two rules shape this one: every number must be traceable to its source, and the same inputs must always give the same answer.
+Most valuation spreadsheets I've seen mix inputs, logic and outputs in the same cells, and nobody can tell where a number came from. I held this one to two rules: you can trace every number back to its source, and the same inputs always give the same answer.
 
 ```mermaid
 flowchart LR
@@ -40,22 +40,22 @@ How I know the numbers are right:
 - LibreOffice recalculates every formula in 13 exported workbooks, and each cell must match the engine.
 - The import was scored on 30 companies, 10 of them after its rules were frozen. The [results](docs/accuracy.md) include what it gets wrong.
 
-[docs/system-design.md](docs/system-design.md) has the reasoning in full, how each failure is handled, and what would change at a larger scale.
+[docs/system-design.md](docs/system-design.md) has the full reasoning, what happens when something fails, and what I'd change at a larger scale.
 
 ## What it does
 
-- Projects free cash flow, discounts it (end-of-year or mid-year, with a stub period for the first year) and computes terminal value by perpetual growth and by exit multiple. Both are always shown side by side, with the terminal value's share of enterprise value and the multiple or growth rate each one implies.
-- Builds WACC from CAPM, relevering an industry beta with the Hamada formula, or lets you override the discount rate.
-- Bridges enterprise value to a price per share, with options and RSUs handled by the treasury stock method, solved exactly rather than by iteration.
+- Projects free cash flow and discounts it, end-of-year or mid-year, with a stub period for the first year. Terminal value is worked out by perpetual growth and by exit multiple, and you always see both side by side, with the share of enterprise value each one accounts for and the multiple or growth rate it implies.
+- Builds WACC from CAPM, relevering an industry beta with the Hamada formula. You can also set the discount rate yourself.
+- Gets from enterprise value to a price per share. Options and RSUs go through the treasury stock method, solved exactly instead of by iteration.
 - Values the company on peer multiples (EV/EBITDA, EV/Sales, P/E) and lets you untick peers to see what changes.
 - Works backwards from the market price to the growth, margin or discount rate it implies.
-- Values bull and bear scenarios beside the base case, each change with its own source.
-- Drafts a model from a US company's SEC filings, with a source on every figure and a warning on the doubtful ones.
+- Values bull and bear scenarios next to the base case, and each change has its own source.
+- Drafts a model from a US company's SEC filings. Every figure gets a source, and the doubtful ones get a warning.
 - Shows sensitivity grids and the football field.
-- Saves and loads a model as JSON, and exports to Excel with live formulas and a scenario switch, or to a PDF report.
+- Saves and loads a model as JSON. You can export it to Excel with live formulas and a scenario switch, or to a PDF report.
 - Runs from the command line without a browser.
 
-The web interface runs entirely in the browser. Nothing is sent anywhere and nothing is stored.
+The web interface runs entirely in your browser. It doesn't send or store anything.
 
 ## Getting started
 
@@ -96,13 +96,13 @@ export BALLPARK_SEC_USER_AGENT="Your Name you@example.com"   # SEC asks for a co
 ballpark import KO -o ko.json
 ```
 
-It fills in the history and balance sheet, and lists what to check and what is left for you. In testing, 9% of its figures differed from a commercial database with no warning, so check it against the 10-K.
+It fills in the history and balance sheet, then lists what to check and what's left for you to do. Check the result against the 10-K: in testing, 9% of its figures differed from a commercial database with no warning.
 
-To start from an example instead, copy `examples/colgate-palmolive.json`, replace the numbers and sources, and load it with **Load model** (or pass it to the command line). Every number needs a source and a date, and a file that's missing either is rejected with the exact field path. The format is described in [docs/model-format.md](docs/model-format.md).
+To start from an example instead, copy `examples/colgate-palmolive.json`, replace the numbers and sources, and load it with **Load model** (or pass it to the command line). Every number needs a source and a date. If either is missing, the file is rejected and you get the exact field path. The format is described in [docs/model-format.md](docs/model-format.md).
 
 ### Hosting it as static files
 
-The interface has no server code, so it can be exported as plain files and served from any static host, including under a sub-path:
+The interface has no server code, so you can export it as plain files and serve it from any static host, including under a sub-path:
 
 ```bash
 BALLPARK_BASE_PATH=/software/ballpark pnpm --filter @ballpark/web build:static
@@ -112,7 +112,7 @@ The site is written to `apps/web/out/`. Copy its contents to whatever folder you
 
 ## How it's built
 
-TypeScript in strict mode, with Zod for the model schema, Vitest for tests and pnpm workspaces. The interface is Next.js 15 and React 19. The football field is plain HTML and CSS, so there's no charting library, and the fonts are self-hosted IBM Plex. The Excel export uses [ExcelJS](https://github.com/exceljs/exceljs) and is only loaded when you click export. The PDF is the browser's own print output with a layout made for paper, so it needs no library.
+TypeScript in strict mode, with Zod for the model schema, Vitest for tests and pnpm workspaces. The interface is Next.js 15 and React 19. I drew the football field in plain HTML and CSS, so there's no charting library. The fonts are self-hosted IBM Plex. The Excel export uses [ExcelJS](https://github.com/exceljs/exceljs) and is only loaded when you click export. The PDF doesn't need a library either: it's the browser's own print output with a layout made for paper.
 
 ```
 ballpark/
@@ -141,7 +141,7 @@ The Excel tests do something I'm fairly pleased with. Each workbook is recalcula
 
 ## Known limitations
 
-- The Colgate-Palmolive model is a snapshot. Prices, consensus-based growth and margins, and balance sheet items go stale and need refreshing before anyone relies on them.
+- The Colgate-Palmolive model is a snapshot. Prices, consensus-based growth and margins, and balance sheet items go stale, so refresh them before you rely on them.
 - The peer multiples are rough. The peers use different fiscal periods (Procter & Gamble and Clorox to June 2026, Church & Dwight to December 2025) and reported rather than adjusted earnings. Clorox's EBITDA includes charges and only part of a year of an acquisition. Kimberly-Clark is listed but excluded, because its Kenvue deal closed in November and the figures I have are from before it. There's no adjustment for size, growth or margin differences between peers.
 - Colgate's FY2025 GAAP net income includes an impairment charge and I couldn't verify an adjusted figure, so the P/E method isn't applied to it.
 - Options and RSUs are aggregate tranches. Vesting, performance conditions and convertibles aren't modelled, and neither are net operating losses or a full balance sheet.
