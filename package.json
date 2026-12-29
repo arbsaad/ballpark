@@ -16,6 +16,11 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "overrides": {
+      "postcss": "^8.5.23",
+      "exceljs>unzipper": "^0.12.5",
+      "exceljs>uuid": "^11.1.1"
+    }
   }
 }

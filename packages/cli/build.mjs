@@ -8,6 +8,8 @@ await build({
   platform: "node",
   format: "esm",
   target: "node20",
+  // unzipper (through ExcelJS) can read from S3; nothing here does.
+  external: ["@aws-sdk/client-s3"],
   outfile: "dist/ballpark.mjs",
   banner: {
     // Some bundled dependencies still call require().
