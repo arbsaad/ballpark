@@ -45,3 +45,4 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Fixed
 - The middle cell of a sensitivity grid is now exactly the base case; the axis centre was previously rounded.
 - The growth-versus-rate error message states percentages instead of raw decimals.
+- With mid-year discounting on, the audit trail's formula for the Gordon terminal value now includes the mid-year factor the value already had. Discount factors now list the first-year fraction they depend on. No valuation changes.

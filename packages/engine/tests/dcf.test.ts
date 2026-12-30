@@ -300,6 +300,20 @@ describe("line-item trace", () => {
     }
   });
 
+  it.each([false, true])("gives a Gordon formula that works out to the value beside it (mid-year: %s)", (midYear) => {
+    const dcf = run(handCase({ midYear }));
+    const line = dcf.trace.find((l) => l.id === "gordon.tv")!;
+    const code = line.formula.replace("final UFCF", "ufcf").replaceAll(" x ", " * ").replaceAll("^", " ** ");
+    const worked = new Function("ufcf", "g", "rate", `return ${code}`)(dcf.years.at(-1)!.ufcf, 0.03, 0.1);
+    expect(worked).toBeCloseTo(line.value, 8);
+  });
+
+  it("lists the first-year fraction behind every discount factor", () => {
+    const factors = r.trace.filter((l) => l.id.startsWith("df."));
+    expect(factors).toHaveLength(4);
+    for (const line of factors) expect(line.deps, line.id).toContain("stub");
+  });
+
   it("omits lines for a method that could not be computed", () => {
     const failing = run(handCase(), 0.1, { terminalGrowth: 0.12 });
     expect(failing.trace.some((l) => l.id === "gordon.ev")).toBe(false);
