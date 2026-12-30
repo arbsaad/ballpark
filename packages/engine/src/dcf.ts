@@ -92,7 +92,7 @@ export function computeDcf(
       `Discount factor ${row.year}`,
       midYear ? "1 / (1 + rate)^(mid-period time)" : "1 / (1 + rate)^(period-end time)",
       discountFactor(discountRate, time),
-      ["input.discountRate"],
+      ["input.discountRate", "stub"],
     );
     const presentValue = trace.line(`pv.${row.year}`, `Present value ${row.year}`, "cash flow x discount factor", cashFlow * df, [
       `cf.${row.year}`,
@@ -115,7 +115,7 @@ export function computeDcf(
     "Discount factor at terminal date",
     "1 / (1 + rate)^(terminal time)",
     discountFactor(discountRate, timing.terminalTime),
-    ["input.discountRate"],
+    ["input.discountRate", "stub"],
   );
 
   const terminalInputs: TerminalInputs = {
@@ -134,11 +134,13 @@ export function computeDcf(
 
   if (gordon.ok) {
     const g = gordon.value;
-    trace.line("gordon.tv", "Terminal value, Gordon growth", "final UFCF x (1 + g) / (rate - g)", g.terminalValue, [
-      `ufcf.${last.year}`,
-      "input.terminal.growth",
-      "input.discountRate",
-    ]);
+    trace.line(
+      "gordon.tv",
+      "Terminal value, Gordon growth",
+      midYear ? "final UFCF x (1 + g) / (rate - g) x (1 + rate)^0.5" : "final UFCF x (1 + g) / (rate - g)",
+      g.terminalValue,
+      [`ufcf.${last.year}`, "input.terminal.growth", "input.discountRate"],
+    );
     trace.line("gordon.pvtv", "PV of terminal value, Gordon growth", "terminal value x terminal discount factor", g.pvTerminalValue, [
       "gordon.tv",
       "df.terminal",
